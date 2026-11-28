@@ -105,11 +105,13 @@ table.tbl { width: 100%; border-collapse: collapse; font-size: 14px; }
 .panel .inp { min-height: 48px; }
 .f2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .f2 .field + .field { margin-top: 0; }
-.drop { border: 2px dashed var(--accent-2); border-radius: var(--r-md); padding: 18px; text-align: center; cursor: pointer; transition: background .15s; position: relative; background: var(--surface-2); }
+.drop { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; width: 100%; min-height: 150px; border: 2px dashed var(--accent-2); border-radius: var(--r-md); padding: 18px 16px; text-align: center; cursor: pointer; transition: background .15s; position: relative; overflow: hidden; background: var(--surface-2); box-sizing: border-box; }
+.drop > b { display: block; font-size: 15px; }
+.drop > .muted { display: block; max-width: 280px; line-height: 1.4; }
 .drop:hover, .drop.over { background: var(--primary-soft); }
-.drop .d-ic { width: 52px; height: 52px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; margin: 0 auto 8px; color: var(--accent); box-shadow: var(--shadow); }
+.drop .d-ic { width: 52px; height: 52px; border-radius: 50%; background: var(--surface); display: grid; place-items: center; margin: 0 auto 6px; color: var(--accent); box-shadow: var(--shadow); flex: none; }
 .drop img.prev { width: 100%; max-height: 180px; object-fit: cover; border-radius: 10px; margin-bottom: 10px; }
-.drop input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.drop input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
 .vrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, .9fr) 40px; gap: 8px; align-items: center; }
 .vrow + .vrow { margin-top: 10px; }
 .vrow .inp { min-height: 44px; padding: 0 12px; }
@@ -225,3 +227,7 @@ label.ck input { width: 18px; height: 18px; accent-color: #D99A00; cursor: point
   .pay-sum { padding: 0 16px 12px; }
   .save-bar { left: 12px; right: 12px; transform: none; width: auto; border-radius: 18px; }
 }
+
+/* v1.2 */
+.acc-card { box-shadow: inset 0 0 0 2px var(--primary), var(--shadow); }
+.drop img.prev { display: block; }

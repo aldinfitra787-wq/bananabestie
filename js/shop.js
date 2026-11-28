@@ -1,7 +1,7 @@
 /* ==========================================================================
    BANANA BESTIE — shop.js (halaman pelanggan, tanpa login)
    Beranda · Menu · Detail & Varian · Keranjang · Checkout · Konfirmasi ·
-   Pesanan Saya · Offers · Profile
+   Pesanan Saya · Profile
    ========================================================================== */
 'use strict';
 
@@ -11,7 +11,6 @@ const Shop = (() => {
     cart: Store.get('cart', []),            // [{k, id, qty, v:[idVarian]}]
     fav: Store.get('fav', []),
     orders: Store.get('orders', []),        // pesanan milik perangkat ini
-    promo: Store.get('promo', ''),
     form: Store.get('form', { nama: '', wa: '', metode: 'Ambil di Tempat', alamat: '', catatan: '' }),
     loadErr: null
   };
@@ -22,7 +21,6 @@ const Shop = (() => {
     if (!d || !d.cat) return;
     S.cat = d.cat; S.stok = d.stok || {}; S.open = d.open !== false; S.loadErr = null;
     S.byId = {}; d.cat.items.forEach(i => { S.byId[i.id] = i; });
-    if (S.promo && !d.cat.promo.find(p => p.kode === S.promo)) { S.promo = ''; Store.del('promo'); }
     refreshVisible();
   }
   let _loading = null;
@@ -93,28 +91,8 @@ const Shop = (() => {
   function cartTotals() {
     const lines = S.cart.map(lineInfo);
     const subtotal = lines.reduce((s, x) => s + x.sub, 0);
-    let diskon = 0, promoMsg = '', promoOk = false, free = null;
-    const p = S.promo && S.cat ? S.cat.promo.find(x => x.kode === S.promo) : null;
-    if (p) { const r = evalPromo(p, lines, subtotal); promoOk = r.ok; promoMsg = r.msg || ''; diskon = r.diskon || 0; free = r.free || null; }
-    return { lines, subtotal, diskon, total: Math.max(0, subtotal - diskon), promo: p, promoOk, promoMsg, free, bad: lines.some(x => x.bad) };
+    return { lines, subtotal, total: subtotal, bad: lines.some(x => x.bad) };
   }
-  /** Estimasi promo (aturan sama dengan server; server tetap penentu akhir). */
-  function evalPromo(p, lines, subtotal) {
-    if (subtotal < p.min) return { ok: false, msg: 'Belanja ' + rp(p.min - subtotal) + ' lagi untuk pakai promo ini' };
-    if (p.jamMulai && p.jamSelesai) {
-      const d = new Date(), hm = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
-      if (hm < p.jamMulai || hm >= p.jamSelesai) return { ok: false, msg: 'Berlaku pukul ' + p.jamMulai + '–' + p.jamSelesai };
-    }
-    if (p.syaratMenu) {
-      const have = lines.filter(x => x.l.id === p.syaratMenu).reduce((s, x) => s + x.l.qty, 0);
-      if (have < p.syaratJumlah) { const m = S.byId[p.syaratMenu]; return { ok: false, msg: 'Tambah ' + (p.syaratJumlah - have) + ' ' + (m ? m.nama : 'menu syarat') + ' lagi' }; }
-    }
-    if (p.tipe === 'PERSEN') { let d = Math.round(subtotal * Math.min(100, p.nilai) / 100); if (p.maks > 0) d = Math.min(d, p.maks); return { ok: true, diskon: d }; }
-    if (p.tipe === 'NOMINAL') return { ok: true, diskon: Math.min(p.nilai, subtotal) };
-    if (p.tipe === 'GRATIS') { const m = S.byId[p.gratisMenu]; if (!m || stokOf(m.id) - qtyInCart(m.id) < 1) return { ok: false, msg: 'Menu gratis sedang habis' }; return { ok: true, diskon: 0, free: m }; }
-    return { ok: false, msg: 'Promo tidak dikenal' };
-  }
-
   /* ---------------- Badge header & nav ---------------- */
   function activeOrders() { return S.orders.filter(o => ACTIVE.includes(o.status) && Date.now() - (o.ts || 0) < 864e5 * 2); }
   function refreshBadges() {
@@ -138,15 +116,14 @@ const Shop = (() => {
   }
 
   /* ---------------- Komponen ---------------- */
-  const BADGE_CLS = { Bestseller: 'y', Promo: 'b', Baru: 'g' };
   function cardHtml(it) {
     const st = stokOf(it.id), out = st <= 0, fav = S.fav.includes(it.id);
-    const badge = out ? '<span class="pill d badge">Habis</span>' : it.badge ? '<span class="pill ' + (BADGE_CLS[it.badge] || 'y') + ' badge">' + esc(it.badge) + '</span>' : '';
+    const badge = out ? '<span class="pill d badge">Habis</span>' : '';
     return '<article class="mcard' + (out ? ' out' : '') + '" data-id="' + esc(it.id) + '">'
       + '<div class="thumb">' + photoHtml(it, 400) + badge
       + '<button class="fav' + (fav ? ' on' : '') + '" data-fav="' + esc(it.id) + '" aria-label="Favorit ' + esc(it.nama) + '" aria-pressed="' + fav + '">' + ic('heart') + '</button></div>'
       + '<div class="mbody"><h3 class="mname">' + esc(it.nama) + '</h3>'
-      + '<div class="rating">' + ic('star') + (it.rating ? it.rating.toFixed(1) : 'Baru') + (st > 0 && st <= 5 ? ' · <span class="stock-low">Sisa ' + st + '</span>' : '') + '</div>'
+      + '<div class="rating">' + esc(it.kat) + (st > 0 && st <= 5 ? ' · <span class="stock-low">Sisa ' + st + '</span>' : '') + '</div>'
       + '<div class="mfoot"><span class="price">' + rp(it.harga) + '</span><button class="add" data-add="' + esc(it.id) + '" aria-label="Tambah ' + esc(it.nama) + '"' + (out ? ' disabled' : '') + '>' + ic('plus') + '</button></div></div></article>';
   }
   function skeletonGrid(n) {
@@ -156,18 +133,6 @@ const Shop = (() => {
   }
   function errorHtml(msg) {
     return '<div class="empty" style="grid-column:1/-1"><div class="em-ic">' + ic('offline', 'xl') + '</div><h3>Menu belum bisa dimuat</h3><p>' + esc(msg) + '</p><button class="btn btn-primary" data-retry>' + ic('refresh', 'sm') + 'Coba lagi</button></div>';
-  }
-  function labelParts(lbl, p) {
-    const s = String(lbl || '').split('|');
-    if (s[0]) return [s[0], s[1] || ''];
-    if (p.tipe === 'PERSEN') return [p.nilai + '%', 'OFF'];
-    if (p.tipe === 'GRATIS') return ['FREE', 'BONUS'];
-    return [rpk(p.nilai), 'OFF'];
-  }
-  function discHtml(p, cls) {
-    const [a, b] = labelParts(p.label, p);
-    const color = p.tipe === 'GRATIS' ? ' g' : '';
-    return '<div class="disc' + color + (cls ? ' ' + cls : '') + '"><div><b>' + esc(a) + '</b><small>' + esc(b) + '</small></div></div>';
   }
   /** Tombol "+" cepat: menu dengan varian → buka detail; tanpa varian → langsung masuk keranjang. */
   function quickAdd(id) {
@@ -192,12 +157,12 @@ const Shop = (() => {
   }
 
   /* ---------------- Katalog (Home & Menu) ---------------- */
-  const SORTS = [['pop', 'Paling populer'], ['rating', 'Rating tertinggi'], ['murah', 'Harga termurah'], ['mahal', 'Harga termahal'], ['nama', 'Nama A–Z']];
+  const SORTS = [['pop', 'Rekomendasi'], ['murah', 'Harga termurah'], ['mahal', 'Harga termahal'], ['nama', 'Nama A–Z']];
   function sortItems(arr, s) {
     const a = arr.slice();
-    const pop = it => (it.badge === 'Bestseller' ? 100 : it.badge === 'Promo' ? 40 : it.badge === 'Baru' ? 30 : 0) + (it.rating || 0) * 10 + (stokOf(it.id) > 0 ? 50 : 0);
+    const urut = {}; arr.forEach((it, i) => { urut[it.id] = i; });
+    const pop = it => (stokOf(it.id) > 0 ? 1000 : 0) - urut[it.id];       // urutan admin, yang tersedia dulu
     if (s === 'pop') a.sort((x, y) => pop(y) - pop(x));
-    if (s === 'rating') a.sort((x, y) => (y.rating || 0) - (x.rating || 0));
     if (s === 'murah') a.sort((x, y) => x.harga - y.harga);
     if (s === 'mahal') a.sort((x, y) => y.harga - x.harga);
     if (s === 'nama') a.sort((x, y) => x.nama.localeCompare(y.nama));
@@ -222,7 +187,6 @@ const Shop = (() => {
         $('[data-filter]', el).onclick = () => openFilter(st, () => render(el));
         $('[data-chips]', el).addEventListener('click', e => { const c = e.target.closest('[data-kat]'); if (!c) return; st.kat = c.dataset.kat; render(el); });
         if (opt.home) {
-          $('[data-strip]', el).addEventListener('click', e => { if (e.target.closest('[data-goto-offers]')) go('offers'); });
         }
       },
       show(el, param) {
@@ -267,8 +231,7 @@ const Shop = (() => {
       if (opt.home) {
         const first = list.slice(0, 4), rest = list.slice(4, q || st.kat !== 'all' ? 40 : 8);
         grid.innerHTML = first.map(cardHtml).join('');
-        const p = S.cat.promo.find(x => !x.banner) || S.cat.promo[0];
-        $('[data-strip]', el).innerHTML = p && !q ? '<div class="promo-strip" data-goto-offers>' + discHtml(p) + '<div class="grow"><b style="font-size:16px">' + esc(p.judul) + '</b><div class="muted tiny" style="margin-top:2px">' + esc(p.desk) + '</div></div>' + ic('chev-right') + '</div>' : '';
+        $('[data-strip]', el).innerHTML = '';
         grid2.innerHTML = rest.map(cardHtml).join('');
       } else grid.innerHTML = list.map(cardHtml).join('');
     }
@@ -276,14 +239,14 @@ const Shop = (() => {
   let _carT = 0;
   function renderBanner(el) {
     const box = $('[data-banner]', el);
-    const list = S.cat.promo.filter(p => p.banner);
-    const items = list.length ? list : [{ judul: 'Fresh Banana, Every Day', desk: 'Camilan pisang dibuat fresh setiap ada pesanan.', kode: '' }];
+    const st = settings();
+    const items = [{ judul: st.Banner_Judul || 'Fresh Banana, Every Day', desk: st.Banner_Teks || st.Tagline || 'Camilan pisang dibuat fresh setiap ada pesanan.', kode: '' }];
     const sig = items.map(p => p.kode + p.judul).join('|');
     if (box.dataset.sig === sig) return;
     box.dataset.sig = sig;
     const cls = ['', 'alt', 'alt2'];
     box.innerHTML = '<div class="carousel"><div class="car-track" data-track>' + items.map((p, i) =>
-      '<div class="banner ' + cls[i % 3] + '"><div class="banner-txt"><span class="pill">Special Bestie Deal</span><h3>' + esc(p.judul) + '</h3><p>' + esc(p.desk) + '</p><button class="btn" data-order>Pesan Sekarang</button></div>'
+      '<div class="banner ' + cls[i % 3] + '"><div class="banner-txt"><span class="pill">' + esc(st.Nama_Toko || 'BANANA BESTIE') + '</span><h3>' + esc(p.judul) + '</h3><p>' + esc(p.desk) + '</p><button class="btn" data-order>Pesan Sekarang</button></div>'
       + '<div class="banner-art"><img src="./icons/logo-288.webp" alt="" width="92" height="92"></div></div>').join('') + '</div>'
       + (items.length > 1 ? '<div class="dots">' + items.map((_, i) => '<button aria-label="Banner ' + (i + 1) + '"' + (i ? '' : ' class="on"') + ' data-dot="' + i + '"></button>').join('') + '</div>' : '') + '</div>';
     const track = $('[data-track]', box);
@@ -359,7 +322,7 @@ const Shop = (() => {
     body.innerHTML = '<div class="dt-wrap" style="margin-top:14px"><div class="dt-side"><div class="card dt-hero"><div class="dt-img">' + photoHtml(it, 800)
       + '<span class="pill y badge">' + ic(katIcon(it.kat), 'xs') + esc(it.kat) + '</span>'
       + '<button class="fav' + (fav ? ' on' : '') + '" data-fav="' + esc(it.id) + '" aria-label="Favorit" aria-pressed="' + fav + '">' + ic('heart') + '</button></div>'
-      + '<div class="dt-info"><div class="dt-title"><h1>' + esc(it.nama) + '</h1><span class="pill bs" style="background:var(--surface-2);color:var(--text)">' + ic('star', 'xs') + (it.rating ? it.rating.toFixed(1) : 'Baru') + '</span></div>'
+      + '<div class="dt-info"><div class="dt-title"><h1>' + esc(it.nama) + '</h1></div>'
       + (it.desk ? '<p class="dt-desc">' + esc(it.desk) + '</p>' : '')
       + '<div class="dt-price"><b>' + rp(it.harga) + '</b><span class="muted tiny bold">Harga dasar</span>' + (st <= 0 ? '<span class="pill r">Habis</span>' : st <= 5 ? '<span class="pill r">Sisa ' + st + ' porsi</span>' : '') + '</div></div></div></div>'
       + '<div class="dt-main">' + groups.map(g => {
@@ -386,7 +349,6 @@ const Shop = (() => {
       el.addEventListener('click', e => {
         const q = e.target.closest('[data-q]'); if (q) { const l = S.cart.find(x => x.k === q.dataset.k); if (l) { setQty(l.k, l.qty + Number(q.dataset.q)); renderCart(el); } return; }
         const d = e.target.closest('[data-del]'); if (d) { const l = S.cart.find(x => x.k === d.dataset.del); setQty(d.dataset.del, 0); renderCart(el); if (l) toast('Item dihapus', 'info', { label: 'Urungkan', fn: () => { S.cart.push(l); saveCart(); renderCart(el); } }); return; }
-        if (e.target.closest('[data-unpromo]')) { S.promo = ''; Store.del('promo'); renderCart(el); return; }
         const it = e.target.closest('[data-item]'); if (it) go('item/' + it.dataset.item);
       });
     },
@@ -410,12 +372,7 @@ const Shop = (() => {
           + (x.bad ? '<div class="c-warn">' + ic('alert', 'xs') + esc(x.bad) + '</div>' : '')
           + '<div class="c-foot"><span class="c-price">' + rp(x.sub) + '</span><div class="stepper"><button data-q="-1" data-k="' + esc(x.l.k) + '" aria-label="Kurangi">' + ic('minus', 'sm') + '</button><output>' + x.l.qty + '</output><button class="plus" data-q="1" data-k="' + esc(x.l.k) + '" aria-label="Tambah"' + (it && qtyInCart(it.id) >= stokOf(it.id) ? ' disabled' : '') + '>' + ic('plus', 'sm') + '</button></div></div></div></div>';
       }).join('')
-      + '<div class="card promo-sel" style="margin-top:14px"><span class="p-ic">' + ic('ticket') + '</span><div class="grow">'
-      + (T.promo ? '<b>' + esc(T.promo.judul) + '</b><div class="tiny ' + (T.promoOk ? '' : 'muted') + '" style="color:' + (T.promoOk ? 'var(--success)' : '') + '">' + (T.promoOk ? (T.diskon ? 'Hemat ' + rp(T.diskon) : 'Bonus ' + esc(T.free ? T.free.nama : '')) : esc(T.promoMsg)) + '</div>' : '<b>Pakai promo</b><div class="muted tiny">Lihat voucher Bestie yang tersedia</div>')
-      + '</div>' + (T.promo ? '<button class="btn btn-soft btn-sm" data-unpromo>Hapus</button>' : '<a class="btn btn-soft btn-sm" href="#/offers">Pilih</a>') + '</div>'
       + '<div class="card card-p" style="margin-top:14px"><div class="sumrow"><span class="muted">Subtotal</span><b>' + rp(T.subtotal) + '</b></div>'
-      + (T.promoOk && T.diskon ? '<div class="sumrow"><span class="muted">Diskon ' + esc(T.promo.kode) + '</span><span class="disc-txt">-' + rp(T.diskon) + '</span></div>' : '')
-      + (T.promoOk && T.free ? '<div class="sumrow"><span class="muted">Bonus</span><span class="disc-txt">1x ' + esc(T.free.nama) + '</span></div>' : '')
       + '<div class="divider" style="margin:8px 0"></div><div class="sumrow total"><b style="font-size:16px">Total</b><b>' + rp(T.total) + '</b></div></div>';
     const cta = setCta('<button class="btn btn-primary btn-lg btn-block" data-go' + (T.bad || !s.Terima_Pesanan ? ' disabled' : '') + '>' + (T.bad ? 'Perbaiki item yang ditandai' : !s.Terima_Pesanan ? 'Toko sedang tutup' : 'Lanjut ke Checkout') + ic('arrow-right', 'sm') + '</button>');
     $('[data-go]', cta).onclick = () => go('checkout');
@@ -599,10 +556,8 @@ const Shop = (() => {
     const ongkir = S.form.metode === 'Antar' ? (s.Ongkir_Antar || 0) : 0;
     const total = T.total + ongkir;
     $('[data-nitem]', body).textContent = cartCount() + ' Item';
-    $('[data-lines]', body).innerHTML = T.lines.map(x => '<div class="mini-line"><div class="m-img">' + (x.item ? photoHtml(x.item, 160) : phHtml('')) + '</div><div class="grow"><b class="ell">' + esc(x.item ? x.item.nama : '-') + '</b><small>' + x.l.qty + 'x' + (x.vars.length ? ' • ' + esc(x.vars.map(v => v.nama).join(', ')) : '') + '</small>' + (x.bad ? '<div class="c-warn">' + ic('alert', 'xs') + esc(x.bad) + '</div>' : '') + '</div><b>' + rp(x.sub) + '</b></div>').join('')
-      + (T.promoOk && T.free ? '<div class="mini-line"><div class="m-img">' + photoHtml(T.free, 160) + '</div><div class="grow"><b class="ell">' + esc(T.free.nama) + '</b><small>1x • Bonus promo</small></div><b style="color:var(--success)">Gratis</b></div>' : '');
+    $('[data-lines]', body).innerHTML = T.lines.map(x => '<div class="mini-line"><div class="m-img">' + (x.item ? photoHtml(x.item, 160) : phHtml('')) + '</div><div class="grow"><b class="ell">' + esc(x.item ? x.item.nama : '-') + '</b><small>' + x.l.qty + 'x' + (x.vars.length ? ' • ' + esc(x.vars.map(v => v.nama).join(', ')) : '') + '</small>' + (x.bad ? '<div class="c-warn">' + ic('alert', 'xs') + esc(x.bad) + '</div>' : '') + '</div><b>' + rp(x.sub) + '</b></div>').join('');
     $('[data-sum]', body).innerHTML = '<div class="sumrow"><span class="muted">Subtotal</span><span>' + rp(T.subtotal) + '</span></div>'
-      + (T.promo ? '<div class="sumrow"><span class="muted">Promo ' + esc(T.promo.kode) + '</span>' + (T.promoOk ? '<span class="disc-txt">' + (T.diskon ? '-' + rp(T.diskon) : 'Bonus') + '</span>' : '<span class="tiny" style="color:var(--danger)">' + esc(T.promoMsg) + '</span>') + '</div>' : '')
       + (S.form.metode === 'Antar' ? '<div class="sumrow"><span class="muted">Ongkir</span><span>' + (ongkir ? rp(ongkir) : 'Dikonfirmasi') + '</span></div>' : '')
       + '<div class="sumrow"><span class="muted">Pembayaran</span><b>' + esc(S.form.bayar || '-') + '</b></div>'
       + '<div class="sumrow total"><b style="font-size:16px">Total Pembayaran</b><b style="color:var(--accent)">' + rp(total) + '</b></div>';
@@ -623,7 +578,6 @@ const Shop = (() => {
     L.push('');
     o.items.forEach(i => L.push('• ' + i.qty + 'x ' + i.nama + (i.varian ? ' (' + i.varian + ')' : '') + ' = ' + (i.sub ? rp(i.sub) : 'Gratis')));
     L.push('');
-    if (o.diskon) L.push('Diskon ' + (o.promo || '') + ': -' + rp(o.diskon));
     if (o.metode === 'Antar') L.push('Ongkir: ' + (o.ongkir ? rp(o.ongkir) : 'mohon dikonfirmasi'));
     L.push('*TOTAL: ' + rp(o.total) + '*');
     L.push('');
@@ -659,7 +613,6 @@ const Shop = (() => {
     const payload = {
       nama: S.form.nama.trim(), wa: S.form.wa, catatan: (S.form.catatan || '').trim(), metode: S.form.metode, alamat: antar ? (S.form.alamat || '').trim() : '',
       bayar: S.form.bayar, lokasi: loc ? { lat: loc.lat, lng: loc.lng, acc: loc.acc } : null,
-      promo: T.promo && T.promoOk ? T.promo.kode : '',
       items: T.lines.map(x => ({ id: x.l.id, qty: x.l.qty, varian: x.l.v, nama: x.item ? x.item.nama : '' }))
     };
     const r = await api('createOrder', payload, { reqId: S.checkoutReq });
@@ -667,11 +620,11 @@ const Shop = (() => {
     if (r.success) {
       const o = r.data.order;
       mergeStok(r.data.stok);
-      const saved = { id: o.id, akses: o.akses, ts: o.ts || Date.now(), waktu: o.waktu, status: o.status, total: o.total, subtotal: o.subtotal, diskon: o.diskon, ongkir: o.ongkir, promo: o.promo, metode: o.metode, alamat: o.alamat, estimasi: o.estimasi,
+      const saved = { id: o.id, akses: o.akses, ts: o.ts || Date.now(), waktu: o.waktu, status: o.status, total: o.total, subtotal: o.subtotal, ongkir: o.ongkir, metode: o.metode, alamat: o.alamat, estimasi: o.estimasi,
         nama: o.nama, wa: o.wa, catatan: o.catatan, bayar: o.bayar, statusBayar: o.statusBayar, maps: o.maps, akurasi: o.akurasi, items: o.items.map(i => ({ id: i.id, nama: i.nama, varian: i.varian, qty: i.qty, sub: i.sub })) };
       S.orders.unshift(saved);
       S.orders = S.orders.slice(0, 30); Store.set('orders', S.orders);
-      S.cart = []; S.promo = ''; Store.del('promo'); saveCart(); S.checkoutReq = '';
+      S.cart = []; saveCart(); S.checkoutReq = '';
       go('sukses/' + encodeURIComponent(o.id));
       if (settings().WA_Otomatis) {
         saved.waSent = Date.now(); Store.set('orders', S.orders);
@@ -684,7 +637,6 @@ const Shop = (() => {
     const code = r.data && r.data.code;
     if (code === 'VALIDATION' && r.data.fields) { Object.keys(r.data.fields).forEach(n => setFieldErr(form, n, r.data.fields[n])); toast(r.message + ' ' + Object.values(r.data.fields)[0], 'err'); return; }
     if (code === 'STOCK') { mergeStok(r.data.stok); S.checkoutReq = ''; toast(r.message, 'err'); updateCheckoutSummary(el); return; }
-    if (code === 'PROMO') { toast(r.message, 'err'); S.promo = ''; Store.del('promo'); S.checkoutReq = ''; updateCheckoutSummary(el); return; }
     if (code === 'CART') { toast(r.message, 'err'); S.checkoutReq = ''; loadCatalog(true).then(() => go('cart')); return; }
     toast(r.message || 'Pesanan gagal dikirim. Coba lagi.', 'err');
   }
@@ -722,7 +674,6 @@ const Shop = (() => {
       + (!batal && o.bayar ? '<div class="card card-p" style="margin-top:16px"><div class="row between" style="margin-bottom:12px"><div class="row">' + ic('wallet', 'sm') + '<b style="font-size:16px">Pembayaran · ' + esc(o.bayar) + '</b></div><span class="pill ' + (lunas ? 'gs' : 'ys') + '">' + (lunas ? 'Lunas' : 'Belum Bayar') + '</span></div>' + (lunas ? '<div class="info-box">' + ic('check-circle') + '<span>Pembayaran sudah dikonfirmasi admin. Terima kasih!</span></div>' : payInfoHtml(o.bayar, o.total)) + '</div>' : '')
       + '<div class="card card-p" style="margin-top:16px"><div class="row between" style="margin-bottom:14px"><div class="row">' + ic('receipt', 'sm') + '<b style="font-size:16px">Ringkasan Pesanan</b></div><span class="pill ' + (STATUS_PILL[o.status] || 'n') + '">' + esc(o.status) + '</span></div>'
       + '<div class="ok-items">' + o.items.map(i => '<div class="it"><span>' + i.qty + 'x ' + esc(i.nama) + (i.varian ? '<small>' + esc(i.varian) + '</small>' : '') + '</span><span>' + (i.sub ? rp(i.sub) : 'Gratis') + '</span></div>').join('') + '</div>'
-      + (o.diskon ? '<div class="sumrow" style="margin-top:10px"><span class="muted">Diskon ' + esc(o.promo) + '</span><span class="disc-txt">-' + rp(o.diskon) + '</span></div>' : '')
       + '<div class="sumrow" style="margin-top:8px"><span class="muted">Metode</span><b class="row" style="gap:6px">' + ic(o.metode === 'Antar' ? 'bike' : 'store', 'sm') + esc(o.metode) + '</b></div>'
       + (o.alamat ? '<div class="sumrow"><span class="muted">Alamat</span><span style="text-align:right">' + esc(o.alamat) + '</span></div>' : '')
       + (o.maps ? '<div class="sumrow"><span class="muted">Lokasi</span><a href="' + esc(o.maps) + '" target="_blank" rel="noopener" class="bold">' + ic('map', 'xs') + ' Lihat peta (±' + o.akurasi + ' m)</a></div>' : '')
@@ -735,7 +686,7 @@ const Shop = (() => {
 
   /* ---------------- Pesanan saya ---------------- */
   page('pesanan', {
-    header: () => ({ title: 'Pesanan Saya', back: '' }), navKey: 'profile',
+    tab: true, title: 'Pesanan',
     template: () => '<div class="wrap narrow" data-body></div>',
     mount(el) { el.addEventListener('click', e => { const r = e.target.closest('[data-oid]'); if (r) go('sukses/' + encodeURIComponent(r.dataset.oid)); }); },
     show(el) { renderPesanan(el); syncOrders(true); },
@@ -743,42 +694,8 @@ const Shop = (() => {
   });
   function renderPesanan(el) {
     const body = $('[data-body]', el);
-    body.innerHTML = !S.orders.length ? '<div class="empty" style="padding-top:60px"><div class="em-ic">' + ic('receipt', 'xl') + '</div><h3>Belum ada pesanan</h3><p>Pesanan yang kamu buat dari perangkat ini akan muncul di sini.</p><a class="btn btn-primary" href="#/menu">Mulai Pesan</a></div>'
-      : '<div class="card card-p" style="margin-top:14px">' + S.orders.map(o => '<div class="ord-row" data-oid="' + esc(o.id) + '"><span class="s-ic" style="width:46px;height:46px;border-radius:50%;background:var(--primary-soft);display:grid;place-items:center">' + ic('receipt', 'sm') + '</span><div class="grow"><b class="ell" style="display:block">#' + esc(o.id) + '</b><small class="muted">' + esc(o.waktu || '') + ' · ' + o.items.reduce((s, i) => s + i.qty, 0) + ' item · ' + rp(o.total) + '</small></div><span class="pill ' + (STATUS_PILL[o.status] || 'n') + '">' + esc(o.status) + '</span></div>').join('') + '</div>';
-  }
-
-  /* ---------------- Offers ---------------- */
-  page('offers', {
-    tab: true, title: 'Offers',
-    template: () => '<div class="wrap" data-body></div>',
-    mount(el) {
-      el.addEventListener('click', e => {
-        const b = e.target.closest('[data-use]'); if (!b) return;
-        const k = b.dataset.use;
-        if (S.promo === k) { S.promo = ''; Store.del('promo'); toast('Promo dilepas', 'info'); }
-        else { S.promo = k; Store.set('promo', k); toast('Promo ' + k + ' dipakai!', 'ok', S.cart.length ? { label: 'Ke keranjang', fn: () => go('cart') } : { label: 'Pilih menu', fn: () => go('menu') }); }
-        renderOffers(el);
-      });
-    },
-    show(el) { renderOffers(el); loadCatalog(); },
-    refresh() { const el = $('.page[data-page="offers"]'); if (el && !el.hidden) renderOffers(el); }
-  });
-  function renderOffers(el) {
-    const body = $('[data-body]', el);
-    let h = '<div class="row between" style="margin-top:20px;align-items:flex-start"><div><h1 style="font-size:26px;font-weight:700;letter-spacing:-.02em">Promo Spesial Bestie</h1><p class="muted" style="margin-top:4px">Klaim voucher favoritmu sebelum kehabisan!</p></div><span class="s-ic" style="width:56px;height:56px;border-radius:50%;background:var(--primary-soft);display:grid;place-items:center;flex:none">' + ic('gift') + '</span></div>'
-      + '<div class="deal-hero" style="margin-top:18px"><div class="grow"><span class="pill y">' + ic('sparkles', 'xs') + 'Bestie Deals</span><h2>Jajan pisang makin hemat hari ini!</h2><p class="muted">Pilih 1 promo untuk pesananmu.</p></div><div class="deal-art"><img src="./icons/logo-288.webp" alt="" width="84" height="84" style="width:84px;height:84px"></div></div>';
-    if (!S.cat) { body.innerHTML = h + (S.loadErr ? errorHtml(S.loadErr) : '<div class="card sk" style="height:150px;margin-top:16px"></div><div class="card sk" style="height:150px;margin-top:16px"></div>'); return; }
-    const T = S.cart.length ? cartTotals() : null;
-    const lines = T ? T.lines : [];
-    h += '<div class="promo-grid" style="margin-top:16px">' + (S.cat.promo.length ? S.cat.promo.map(p => {
-      const r = evalPromo(p, lines, T ? T.subtotal : 0);
-      const sel = S.promo === p.kode;
-      const meta = p.jamMulai ? ic('sunset', 'xs') + esc(p.jamMulai + ' - ' + p.jamSelesai) : p.tipe === 'GRATIS' ? ic('flame', 'xs') + 'Favorit Bestie' : ic('clock', 'xs') + 'Semua jam';
-      return '<div class="card offer' + (sel ? ' sel' : '') + '" style="margin-top:16px">' + discHtml(p, 'lg') + '<div class="grow"><h3>' + esc(p.judul) + '</h3><p>' + esc(p.desk) + '</p>'
-        + (T && !r.ok ? '<p class="tiny" style="color:var(--danger);font-weight:600">' + esc(r.msg) + '</p>' : '')
-        + '<div class="o-foot"><span class="o-meta' + (p.tipe === 'GRATIS' ? ' g' : '') + '">' + meta + '</span><button class="btn ' + (sel ? 'btn-soft' : 'btn-accent') + '" data-use="' + esc(p.kode) + '">' + (sel ? ic('check', 'sm') + 'Dipakai' : 'Pakai Promo') + '</button></div></div></div>';
-    }).join('') : '<div class="empty"><div class="em-ic">' + ic('ticket', 'xl') + '</div><h3>Belum ada promo</h3><p>Pantau terus ya, Bestie!</p></div>') + '</div>';
-    body.innerHTML = h;
+    body.innerHTML = '<div class="sec-h" style="margin-top:18px"><h2>Pesanan Saya</h2>' + (S.orders.length ? '<span class="muted tiny">' + S.orders.length + ' pesanan</span>' : '') + '</div>' + (!S.orders.length ? '<div class="empty" style="padding-top:40px"><div class="em-ic">' + ic('receipt', 'xl') + '</div><h3>Belum ada pesanan</h3><p>Pesanan yang kamu buat dari perangkat ini akan muncul di sini.</p><a class="btn btn-primary" href="#/menu">Mulai Pesan</a></div>'
+      : '<div class="card card-p">' + S.orders.map(o => '<div class="ord-row" data-oid="' + esc(o.id) + '"><span class="s-ic" style="width:46px;height:46px;border-radius:50%;background:var(--primary-soft);display:grid;place-items:center">' + ic('receipt', 'sm') + '</span><div class="grow"><b class="ell" style="display:block">#' + esc(o.id) + '</b><small class="muted">' + esc(o.waktu || '') + ' · ' + o.items.reduce((s, i) => s + i.qty, 0) + ' item · ' + rp(o.total) + '</small></div><span class="pill ' + (STATUS_PILL[o.status] || 'n') + '">' + esc(o.status) + '</span></div>').join('') + '</div>');
   }
 
   /* ---------------- Profile ---------------- */
@@ -802,6 +719,7 @@ const Shop = (() => {
       + '<div class="card card-p" style="margin-top:16px"><p class="muted bold" style="margin-bottom:12px">Pengaturan</p>'
       + '<div class="set-row" data-theme-t style="cursor:pointer" role="switch" aria-checked="' + dark + '" tabindex="0"><span class="s-ic">' + ic(dark ? 'moon' : 'sun') + '</span><div class="grow"><b>Mode Gelap (Dark Mode)</b><small>' + (dark ? 'Aktif · Tampilan espresso' : 'Mati · Tampilan hangat') + '</small></div><span class="switch' + (dark ? ' on' : '') + '"></span></div>'
       + '<a class="set-row" href="#/pesanan"><span class="s-ic">' + ic('receipt') + '</span><div class="grow"><b>Pesanan Saya</b><small>' + (S.orders.length ? S.orders.length + ' pesanan' + (act ? ' · ' + act + ' sedang diproses' : '') : 'Belum ada pesanan') + '</small></div>' + ic('chev-right', 'sm') + '</a>'
+      + '<a class="set-row" href="#/admin"><span class="s-ic">' + ic('login') + '</span><div class="grow"><b>Login Admin</b><small>Masuk dengan username & sandi untuk mengelola toko</small></div>' + ic('chev-right', 'sm') + '</a>'
       + (canInstall() ? '<div class="set-row" data-install style="cursor:pointer"><span class="s-ic">' + ic('download') + '</span><div class="grow"><b>Pasang Aplikasi</b><small>Akses cepat dari layar utama HP</small></div>' + ic('chev-right', 'sm') + '</div>' : '')
       + '</div>'
       + '<div class="card card-p" style="margin-top:16px"><div class="f-sec-h"><span class="s-ic" style="background:var(--primary);color:var(--on-primary)">' + ic('store') + '</span><h2>About ' + esc(s.Nama_Toko || 'BANANA BESTIE') + '</h2></div>'
@@ -812,7 +730,7 @@ const Shop = (() => {
       + '<a class="btn btn-wa btn-lg btn-block" style="margin-top:16px" target="_blank" rel="noopener" href="' + esc(waLink('Halo ' + (s.Nama_Toko || 'BANANA BESTIE') + '!')) + '">' + ic('chat', 'sm') + 'Hubungi Kami via WhatsApp</a>'
       + (s.Instagram ? '<a class="btn btn-ig btn-block" style="margin-top:10px" target="_blank" rel="noopener" href="https://instagram.com/' + encodeURIComponent(s.Instagram) + '">' + ic('instagram', 'sm') + '@' + esc(s.Instagram) + '</a>' : '') + '</div>'
       + '<p class="foot-note">' + esc((s.Nama_Toko || 'BANANA BESTIE') + ' · ' + (s.Tagline || 'Fresh Banana Snacks Every Day')) + '</p>'
-      + '<p style="text-align:center;margin-bottom:12px"><a class="muted tiny" href="#/admin">' + ic('lock', 'xs') + ' Masuk Admin</a> <span class="muted tiny">· v' + APP_VER + '</span></p>';
+      + '<p style="text-align:center;margin-bottom:12px" class="muted tiny">v' + APP_VER + '</p>';
   }
 
   /* ---------------- Mulai ---------------- */

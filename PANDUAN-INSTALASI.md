@@ -10,15 +10,56 @@ Aplikasi pesanan online BANANA BESTIE terdiri dari **dua bagian** yang dipasang 
 Urutan pemasangan: **Backend dulu → isi `config.js` → Frontend → (opsional) Login Google admin.**
 Perkiraan waktu: 30–45 menit untuk pertama kali.
 
-> **Sudah memasang versi 1.0?** Langsung ke bagian [Update ke versi 1.1](#update-ke-versi-11) di bawah.
+> **Sudah memasang versi sebelumnya?** Langsung ke bagian [Update ke versi 1.2](#update-ke-versi-12) di bawah.
+
+---
+
+## Update ke versi 1.2
+
+Perubahan di versi 1.2:
+
+- Hapus menu/pesanan sekarang **aman diulang**. Bila datanya sudah tidak ada (misalnya sudah dihapus dari HP lain atau langsung di Google Sheets), aplikasi menampilkan info "sudah terhapus sebelumnya" lalu memperbarui daftar, bukan error "Menu tidak ditemukan".
+- Kotak **unggah foto** menu diperbaiki tampilannya.
+- **Badge & Rating** dihapus dari form menu dan dari tampilan pelanggan.
+- Admin **login dengan username & sandi** sendiri, dan bisa menggantinya di **Pengaturan → Akun Saya**.
+- Menu **Login Admin** ditambahkan di halaman Profil pelanggan.
+- Semua fitur **Promo** dihapus: halaman Offers, voucher di keranjang, kelola promo, dan sheet `Promo`. Tab bawah *Offers* diganti **Pesanan**. Banner beranda kini diatur dari Pengaturan → Profil Toko (Judul & Teks Banner).
+
+**Langkah update**
+
+1. **Backend:** tempel `Kode.gs` v1.2 → Simpan → jalankan **`setupAppEnvironment`** sekali. Fungsi ini:
+   - menambah kolom `Username` di sheet `Admin`,
+   - menghapus sheet `Promo` (bisa dipulihkan lewat *File → Histori versi* di Google Sheets),
+   - membuat **username & sandi awal** untuk setiap admin yang belum punya, lalu menampilkannya **sekali** di log, misalnya:
+
+     ```text
+     👤 LOGIN ADMIN anda@gmail.com → username: anda | sandi: Xy7kPq2mRt   (CATAT — ganti di Pengaturan → Akun Saya)
+     ```
+
+   Catat username & sandi itu, lalu **Deploy → Manage deployments → ✏️ Edit → New version → Deploy**.
+2. **Frontend:** salin isi `banana-bestie.zip` v1.2 ke folder repo dan timpa semua berkas **kecuali `js/config.js`**, lalu `git add .` → `git commit -m "Update v1.2"` → `git push`.
+3. Buka `#/admin` → masuk dengan username & sandi dari log → **Pengaturan → Akun Saya** → ganti sandi dengan sandi Anda sendiri → **Simpan Akun**.
+
+Data pesanan lama tetap utuh. Kolom lama `Badge`, `Rating`, `Kode_Promo`, dan `Diskon` di Sheets tidak dipakai lagi dan boleh dibiarkan atau dihapus manual.
+
+**Cara masuk admin sekarang**
+
+| Cara | Keterangan |
+|---|---|
+| Username & sandi | Cara utama. Atur sendiri di Pengaturan → Akun Saya. 5x salah → terkunci 15 menit |
+| Login Google | Opsional, muncul bila `GOOGLE_CLIENT_ID` diisi (Tahap 5) |
+| Username `darurat` | Cadangan bila semua admin lupa sandi. Sandinya ada di log setup pertama, atau buat baru dengan fungsi `resetAksesDarurat` |
+
+Menambah admin lain: Pengaturan → **Admin** → tombol **+ Admin** → isi email, nama, username, sandi. Lupa sandi: admin lain membuka ikon ✏️ pada admin tersebut lalu mengisi sandi baru.
+
 
 ---
 
 ## Update ke versi 1.1
 
-Isi versi 1.1: menu **Pengaturan** di panel admin, pesanan langsung dikirim ke **WhatsApp admin**, aksi **Hapus** di semua halaman admin, **logo baru**, pembayaran **Tunai / Transfer / QRIS**, dan **lokasi GPS wajib** untuk pesanan antar.
+Isi versi 1.1: menu **Pengaturan** di panel admin, pesanan langsung dikirim ke **WhatsApp admin**, aksi **Hapus** di semua halaman admin, **logo baru**, pembayaran **Tunai / Transfer / QRIS**, dan **lokasi GPS wajib** untuk pesanan antar. (Bila memperbarui dari 1.0 langsung ke 1.2, cukup ikuti langkah 1.2 di atas lalu isi Pengaturan seperti poin 3 di bawah.)
 
-Data lama (menu, pesanan, admin, promo) **tidak berubah**. Update hanya menambah kolom dan pengaturan baru.
+Data lama (menu, pesanan, admin) **tidak berubah**. Update hanya menambah kolom dan pengaturan baru.
 
 **1. Backend (Apps Script)**
 
@@ -72,6 +113,7 @@ Buka `#/admin` → menu **Pengaturan**:
    📄 Spreadsheet: https://docs.google.com/spreadsheets/d/....
    🍌 Contoh menu & varian ditulis (boleh diubah/dihapus)
    📁 Folder foto: https://drive.google.com/drive/folders/....
+   👤 LOGIN ADMIN anda@gmail.com → username: anda | sandi: Xy7kPq2mRt   (CATAT — ganti di Pengaturan → Akun Saya)
    🔐 AKSES DARURAT (CATAT SEKARANG — hanya tampil sekali):
        Username : darurat
        Password : Ab3dEf...
@@ -79,9 +121,9 @@ Buka `#/admin` → menu **Pengaturan**:
    ✅ Setup selesai.
    ```
 
-   **Catat password akses darurat** di tempat aman. Ini cara masuk admin sebelum Login Google aktif. Lupa? Jalankan fungsi `resetAksesDarurat`.
+   **Catat username & sandi admin** serta **password akses darurat** di tempat aman. Username & sandi admin dipakai untuk masuk panel admin; segera ganti sandinya di Pengaturan → Akun Saya. Akses darurat (username `darurat`) adalah cadangan bila semua admin lupa sandi — lupa juga? Jalankan fungsi `resetAksesDarurat`.
 
-8. Buka tautan Spreadsheet di log. Di sana sudah ada sheet: `Menu`, `Varian`, `Pesanan`, `Detail_Pesanan`, `Admin`, `Promo`, `Pengaturan`, `Log`. Email Anda otomatis terdaftar di sheet `Admin`.
+8. Buka tautan Spreadsheet di log. Di sana sudah ada sheet: `Menu`, `Varian`, `Pesanan`, `Detail_Pesanan`, `Admin`, `Pengaturan`, `Log`. Email Anda otomatis terdaftar di sheet `Admin` beserta username-nya.
 
 `setupAppEnvironment` aman dijalankan ulang kapan saja: data, rahasia, dan sandi yang sudah ada tidak akan ditimpa.
 
@@ -138,9 +180,9 @@ Hanya ini yang perlu diisi di frontend. **Jangan** menaruh sandi atau token apa 
 
 > Jangan pakai fitur "Upload files" di web GitHub — struktur folder `css/` dan `js/` akan rusak. Selalu lewat terminal.
 
-## Tahap 5 — Aktifkan Login Google untuk admin (disarankan)
+## Tahap 5 — (Opsional) Aktifkan Login Google untuk admin
 
-Admin masuk dengan akun Google. Email yang diizinkan diatur di sheet `Admin`. Agar tombol Google muncul, buat **OAuth Client ID** sekali:
+Admin sudah bisa masuk dengan username & sandi tanpa langkah ini. Login Google hanya pilihan tambahan. Bila ingin tombol Google muncul, buat **OAuth Client ID** sekali:
 
 1. Buka <https://console.cloud.google.com> → buat project baru (misal `Banana Bestie`).
 2. **APIs & Services → OAuth consent screen** → User type **External** → isi nama aplikasi `BANANA BESTIE`, email dukungan, email developer → Simpan. Di bagian **Audience / Publishing status**, klik **Publish app** (agar admin selain Anda bisa masuk).
@@ -161,12 +203,12 @@ Menambah admin lain: tulis emailnya di sheet `Admin` (kolom `Email` dan `Nama`).
 
 Masuk ke `#/admin` (Login Google atau akses darurat), lalu:
 
-- **Pengaturan** → isi profil toko, **No. WA Admin** (penerima pesanan), jam buka, ongkir, batas akurasi GPS, rekening bank & gambar QRIS, email notifikasi. Di halaman ini juga ada **Admin** (tambah/hapus email admin) dan **Promo** (tambah/ubah/hapus).
+- **Pengaturan** → **Akun Saya** (username & sandi), profil toko & banner, **No. WA Admin** (penerima pesanan), jam buka, ongkir, batas akurasi GPS, rekening bank & gambar QRIS, email notifikasi, serta **Admin** (tambah/atur/hapus admin).
 
 - **Menu & Stok** → ubah/hapus menu contoh, unggah foto (otomatis dikecilkan dan disimpan di folder Drive), atur varian.
   - Varian dalam satu **grup** dengan centang **Wajib pilih 1** tampil sebagai pilihan tunggal (misal *Level Pedas*).
   - Tanpa centang = topping opsional (boleh pilih beberapa).
-- Semua isian Pengaturan & Promo tersimpan di sheet `Pengaturan` dan `Promo`, jadi tetap bisa diedit langsung di Google Sheets bila perlu.
+- Semua isian Pengaturan tersimpan di sheet `Pengaturan`, jadi tetap bisa diedit langsung di Google Sheets bila perlu.
 
 ### Cara kerja pesanan (v1.1)
 
@@ -183,11 +225,11 @@ Masuk ke `#/admin` (Login Google atau akses darurat), lalu:
 | Pesanan | Satu pesanan (ikon 🗑 / tombol di panel detail) atau **banyak sekaligus** (centang → *Hapus n Pesanan*) | Pesanan Baru/Diproses yang dihapus → stok dikembalikan |
 | Menu & Stok | Menu (ikon 🗑 / tombol di panel edit) | Varian ikut terhapus, foto Drive dipindah ke Sampah, riwayat pesanan lama tetap aman |
 | Laporan | Transaksi per baris | Sama dengan hapus pesanan |
-| Pengaturan | Admin, promo, gambar QRIS | Admin tidak bisa menghapus dirinya sendiri; minimal 1 admin |
+| Pengaturan | Admin, gambar QRIS | Admin tidak bisa menghapus dirinya sendiri; minimal 1 admin |
 
 Semua penghapusan meminta konfirmasi dan bersifat **permanen** (baris dihapus dari Google Sheets). Untuk menyembunyikan menu sementara, pakai sakelar **Status**, bukan hapus.
 
-Edit langsung di Google Sheets ikut terbaca otomatis: stok dalam ±1 menit, menu/promo/pengaturan dalam ±5 menit. Mau segera? Klik **Sinkron** di halaman Menu & Stok, atau jalankan `segarkanCache`.
+Edit langsung di Google Sheets ikut terbaca otomatis: stok dalam ±1 menit, menu & pengaturan dalam ±5 menit. Mau segera? Klik **Sinkron** di halaman Menu & Stok, atau jalankan `segarkanCache`.
 
 Uji notifikasi email: jalankan fungsi `tesEmailNotifikasi` di editor.
 

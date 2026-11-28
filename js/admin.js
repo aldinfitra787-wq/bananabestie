@@ -1,6 +1,6 @@
 /* ==========================================================================
    BANANA BESTIE — admin.js (dimuat lazy saat membuka #/admin)
-   Login Google / darurat · Pesanan Masuk · Menu & Stok · Laporan Harian
+   Login username & sandi / Google · Pesanan · Menu & Stok · Laporan · Pengaturan
    Pola: login mengembalikan bootstrap, SWR per user, optimistic UI + rollback,
    polling adaptif sadar-visibilitas (adminPulse tanpa baca Sheets).
    ========================================================================== */
@@ -76,26 +76,26 @@ window.Admin = (() => {
     $('#app').innerHTML = '<div class="login-wrap"><div class="login"><span class="logo"><img src="./icons/logo-288.webp" alt="Logo BANANA BESTIE"></span>'
       + '<h1>Masuk Admin</h1><p class="muted" style="margin-top:4px">BANANA BESTIE · Admin Area</p>'
       + (!API_READY ? '<div class="warn-box">' + ic('alert', 'xs') + ' Isi <code>GAS_URL</code> di <code>js/config.js</code> terlebih dahulu.</div>' : '')
-      + '<div class="gbtn" data-gbtn>' + (cid ? '<span class="spin" style="color:var(--text-3)"></span>' : '') + '</div>'
-      + '<div data-gnote></div>'
-      + '<div class="or">atau</div>'
-      + '<details data-dar' + (cid ? '' : ' open') + '><summary>' + ic('lock', 'xs') + 'Akses darurat</summary>'
-      + '<form data-dform style="margin-top:12px"><label class="field"><span class="lbl">Username</span><span class="inp">' + ic('user') + '<input name="user" autocomplete="username" value="darurat"></span></label>'
-      + '<label class="field"><span class="lbl">Sandi</span><span class="inp">' + ic('lock') + '<input name="pass" type="password" autocomplete="current-password" required></span></label>'
-      + '<button class="btn btn-primary btn-block" style="margin-top:16px">' + ic('login', 'sm') + 'Masuk</button></form></details>'
+      + '<form data-dform style="margin-top:20px" autocomplete="on"><label class="field"><span class="lbl">Username</span><span class="inp">' + ic('user') + '<input name="user" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="username admin"></span></label>'
+      + '<label class="field"><span class="lbl">Sandi</span><span class="inp">' + ic('lock') + '<input name="pass" type="password" autocomplete="current-password" required placeholder="••••••••"><button type="button" class="icon-btn" data-peek aria-label="Tampilkan sandi" style="width:40px;height:40px;margin-right:-10px">' + ic('eye', 'sm') + '</button></span></label>'
+      + '<button class="btn btn-primary btn-block btn-lg" style="margin-top:18px">' + ic('login', 'sm') + 'Masuk</button></form>'
+      + '<div data-gwrap hidden><div class="or">atau</div><div class="gbtn" data-gbtn></div></div><div data-gnote></div>'
+      + '<p class="tiny muted" style="margin-top:14px">Lupa sandi? Minta admin lain mengatur ulang di Pengaturan → Admin, atau masuk dengan username <b>darurat</b>.</p>'
       + '<p style="margin-top:18px"><a href="#/" class="muted tiny">' + ic('arrow-left', 'xs') + ' Kembali ke toko</a></p></div></div>';
     const dform = $('[data-dform]');
     dform.onsubmit = async e => {
       e.preventDefault();
-      const btn = $('button', dform), fd = new FormData(dform);
+      const btn = $('button.btn', dform), fd = new FormData(dform);
       btnBusy(btn, true, 'Memeriksa…');
-      const r = await api('loginDarurat', { user: fd.get('user'), pass: fd.get('pass') });
+      const r = await api('loginPassword', { user: String(fd.get('user') || '').trim(), pass: fd.get('pass') });
       btnBusy(btn, false);
       if (!r.success) { toast(r.message, 'err'); return; }
       onLogin(r.data);
     };
+    $('[data-peek]').onclick = e => { const i = $('[name=pass]', dform), show = i.type === 'password'; i.type = show ? 'text' : 'password'; e.currentTarget.innerHTML = ic(show ? 'eye-off' : 'eye', 'sm'); };
     const showCid = id => {
-      if (!id) { $('[data-gbtn]').innerHTML = ''; $('[data-gnote]').innerHTML = '<div class="warn-box">' + ic('info', 'xs') + ' Login Google belum diaktifkan (GOOGLE_CLIENT_ID belum diisi di Script Properties). Gunakan akses darurat — lihat panduan Tahap 3.</div>'; $('[data-dar]').open = true; return; }
+      if (!id) return;                                   // login Google opsional
+      $('[data-gwrap]').hidden = false;
       loadScript('https://accounts.google.com/gsi/client').then(() => {
         try {
           google.accounts.id.initialize({ client_id: id, callback: async resp => {
@@ -108,7 +108,7 @@ window.Admin = (() => {
           const box = $('[data-gbtn]'); box.innerHTML = '';
           google.accounts.id.renderButton(box, { theme: isDark() ? 'filled_black' : 'outline', size: 'large', shape: 'pill', text: 'signin_with', locale: 'id', width: 300 });
         } catch (e) { $('[data-gnote]').innerHTML = '<div class="warn-box">Gagal memuat tombol Google: ' + esc(e.message) + '</div>'; }
-      }).catch(() => { $('[data-gbtn]').innerHTML = ''; $('[data-gnote]').innerHTML = '<div class="warn-box">Tidak bisa memuat Google Sign-In. Periksa koneksi atau gunakan akses darurat.</div>'; });
+      }).catch(() => { $('[data-gwrap]').hidden = true; });
     };
     if (cid) showCid(cid);
     else if (API_READY) api('publicBoot', {}).then(r => { if (document.querySelector('[data-gbtn]')) showCid(r.success ? r.data.cat.clientId : ''); });
@@ -135,7 +135,7 @@ window.Admin = (() => {
       + '<div class="adm-main"><header class="adm-top"><button class="icon-btn burger" data-burger aria-label="Buka menu">' + ic('hamburger') + '</button>'
       + '<div class="t-brand"><span class="logo"><img src="./icons/logo-128.png" alt="" width="30" height="30" style="width:30px;height:30px"></span><span class="ell">BANANA BESTIE</span></div>'
       + '<a class="icon-btn" href="#/admin/pesanan" aria-label="Pesanan baru" data-bell>' + ic('bell') + '<span class="count y" data-baru></span></a>'
-      + '<span class="email">' + esc(me.darurat ? 'Akses darurat' : me.email) + '</span><span class="avatar-btn">' + ic('user') + '</span></header>'
+      + '<span class="email">' + esc(me.darurat ? 'Akses darurat' : me.username ? '@' + me.username : me.email) + '</span><span class="avatar-btn">' + ic('user') + '</span></header>'
       + '<div class="adm-content"><section class="view" data-view="pesanan" hidden></section><section class="view" data-view="menu" hidden></section><section class="view" data-view="laporan" hidden></section><section class="view" data-view="pengaturan" hidden></section></div></div></div>';
     const root = $('[data-adm]');
     root.addEventListener('click', e => {
@@ -313,7 +313,6 @@ window.Admin = (() => {
       + (o.maps ? '<div class="loc-box ok" style="margin-bottom:14px">' + (ll.length === 2 ? '<iframe class="loc-map" title="Lokasi pengantaran" loading="lazy" src="https://maps.google.com/maps?q=' + encodeURIComponent(o.lokasi) + '&z=17&output=embed"></iframe>' : '')
         + '<div class="row between" style="margin-top:10px"><span class="tiny muted">' + ic('pin', 'xs') + ' ' + esc(o.lokasi) + ' · ±' + o.akurasi + ' m</span><a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="' + esc(o.maps) + '">' + ic('map', 'xs') + 'Buka Maps</a></div></div>' : '')
       + '<div class="od-items">' + o.items.map(i => '<div class="it"><span><b>' + i.qty + 'x ' + esc(i.nama) + '</b>' + (i.varian ? '<small>' + esc(i.varian) + '</small>' : '') + '</span><b>' + (i.sub ? rp(i.sub) : 'Gratis') + '</b></div>').join('') + '</div>'
-      + (o.diskon ? '<div class="sumrow"><span class="muted">Diskon ' + esc(o.promo) + '</span><span class="disc-txt">-' + rp(o.diskon) + '</span></div>' : '')
       + (o.ongkir ? '<div class="sumrow"><span class="muted">Ongkir</span><span>' + rp(o.ongkir) + '</span></div>' : '')
       + '<div class="sumrow total"><b>Total</b><b>' + rp(o.total) + '</b></div>'
       + (o.bayar ? '<div class="set-row" style="margin-top:12px"><span class="s-ic">' + ic(o.bayar === 'Tunai' ? 'cash' : o.bayar === 'QRIS' ? 'qr' : 'bank') + '</span><div class="grow"><b>' + esc(o.bayar) + '</b><small>' + (lunas ? 'Pembayaran sudah diterima' : 'Menunggu pembayaran') + '</small></div>'
@@ -331,7 +330,10 @@ window.Admin = (() => {
     const adj = (s, d) => { if (s === 'Baru') k.baru += d; if (s === 'Diproses') k.diproses += d; };
     o.status = status; adj(prev, -1); adj(status, 1); updateBadges(); renderPesanan();       // instan
     const r = await api('setOrderStatus', { id, status });
-    if (!r.success) { o.status = prev; adj(status, -1); adj(prev, 1); updateBadges(); renderPesanan(); toast(r.message || 'Gagal mengubah status', 'err'); return; }
+    if (!r.success) {
+      if (r.data && r.data.code === 'NOT_FOUND') { dropOrders([id]); toast(r.message, 'info'); return; }
+      o.status = prev; adj(status, -1); adj(prev, 1); updateBadges(); renderPesanan(); toast(r.message || 'Gagal mengubah status', 'err'); return;
+    }
     toast('#' + id + ' → ' + status, 'ok');
     applyStok(r.data.stok);
     markStale();
@@ -342,23 +344,31 @@ window.Admin = (() => {
     const o = A.orders.list.find(x => x.id === id); if (!o) return;
     const prev = o.statusBayar; o.statusBayar = lunas ? 'Lunas' : 'Belum Bayar'; renderPesanan();
     const r = await api('setPaid', { id, lunas });
-    if (!r.success) { o.statusBayar = prev; renderPesanan(); toast(r.message, 'err'); return; }
+    if (!r.success) { if (r.data && r.data.code === 'NOT_FOUND') { dropOrders([id]); toast(r.message, 'info'); return; } o.statusBayar = prev; renderPesanan(); toast(r.message, 'err'); return; }
     toast('#' + id + (lunas ? ' ditandai Lunas' : ' ditandai Belum Bayar'), 'ok');
     markStale();
   }
-  /** Hapus pesanan (satu atau banyak) — dipakai di Pesanan & Laporan. */
+  /** Buang pesanan dari tampilan (tanpa ke server). */
+  function dropOrders(ids) {
+    if (A.orders) { A.orders.list = A.orders.list.filter(o => !ids.includes(o.id)); ids.forEach(i => A.ochk.delete(i)); if (ids.includes(A.sel)) A.sel = ''; updateBadges(); renderPesanan(); markStale(); }
+    if (A.rep.data) { A.rep.data.rows = A.rep.data.rows.filter(o => !ids.includes(o.id)); renderRepTable(); Store.del('c:' + uk('rep:' + A.rep.date)); }
+  }
+  /** Hapus pesanan (satu atau banyak) — dipakai di Pesanan & Laporan. Aman diklik ulang. */
   async function deleteOrders(ids) {
     ids = ids.filter(Boolean); if (!ids.length) return false;
+    A.delBusy = A.delBusy || new Set();
+    if (ids.some(i => A.delBusy.has(i))) return false;          // cegah klik ganda
     const aktif = A.orders ? A.orders.list.filter(o => ids.includes(o.id) && (o.status === 'Baru' || o.status === 'Diproses')).length : 0;
     if (!confirm('Hapus ' + (ids.length === 1 ? 'pesanan #' + ids[0] : ids.length + ' pesanan') + ' secara permanen dari Google Sheets?' + (aktif ? '\n\nStok dari ' + aktif + ' pesanan yang masih Baru/Diproses akan dikembalikan.' : '') + '\n\nTindakan ini tidak bisa dibatalkan.')) return false;
     const backup = A.orders ? A.orders.list.slice() : null;
+    ids.forEach(i => A.delBusy.add(i));
     if (A.orders) { A.orders.list = A.orders.list.filter(o => !ids.includes(o.id)); ids.forEach(i => A.ochk.delete(i)); if (ids.includes(A.sel)) A.sel = ''; updateBadges(); renderPesanan(); }
     const r = await api('deleteOrders', { ids }, { timeout: 90000 });
+    ids.forEach(i => A.delBusy.delete(i));
     if (!r.success) { if (backup) { A.orders.list = backup; updateBadges(); renderPesanan(); } toast(r.message, 'err'); return false; }
-    toast(r.data.deleted + ' pesanan dihapus' + (r.data.stok ? ' · stok dikembalikan' : ''), 'ok');
+    toast(r.data.deleted ? r.data.deleted + ' pesanan dihapus' + (r.data.stok ? ' · stok dikembalikan' : '') : 'Pesanan sudah terhapus sebelumnya — daftar diperbarui', r.data.deleted ? 'ok' : 'info');
     applyStok(r.data.stok);
-    if (A.orders) markStale();
-    if (A.rep.data) { A.rep.data.rows = A.rep.data.rows.filter(o => !ids.includes(o.id)); renderRepTable(); Store.del('c:' + uk('rep:' + A.rep.date)); }
+    dropOrders(ids);
     return true;
   }
 
@@ -396,7 +406,7 @@ window.Admin = (() => {
     const rows = items.filter(m => (!A.mf.kat || m.kat === A.mf.kat) && (!q || (m.nama + ' ' + m.id).toLowerCase().includes(q)));
     $('[data-mrows]', el).innerHTML = rows.length ? rows.map(m => '<tr class="click' + (A.edit && A.edit.id === m.id ? ' sel' : '') + '" data-mid="' + esc(m.id) + '">'
       + '<td data-c="hide"><div class="thumb-s">' + photoHtml(m, 120) + '</div></td>'
-      + '<td data-c="full"><div class="row"><div class="thumb-s" style="display:none" data-mobile-thumb></div><div><b>' + esc(m.nama) + '</b><div class="muted tiny">' + esc(m.id) + (m.badge ? ' · ' + esc(m.badge) : '') + ' · ' + (m.varian.length ? m.varian.length + ' varian' : 'tanpa varian') + '</div></div></div></td>'
+      + '<td data-c="full"><div class="row"><div class="thumb-s" style="display:none" data-mobile-thumb></div><div><b>' + esc(m.nama) + '</b><div class="muted tiny">' + esc(m.id) + ' · ' + (m.varian.length ? m.varian.length + ' varian' : 'tanpa varian') + '</div></div></div></td>'
       + '<td><span class="pill bs">' + esc(m.kat) + '</span></td>'
       + '<td class="bold" style="white-space:nowrap">' + rp(m.harga) + '</td>'
       + '<td>' + (m.stok <= 0 ? '<span class="stok-warn">' + ic('alert', 'xs') + '0 · Habis</span>' : m.stok <= 5 ? '<span class="stok-warn">' + ic('alert', 'xs') + m.stok + ' tersisa</span>' : '<b>' + m.stok + '</b>') + '</td>'
@@ -408,25 +418,29 @@ window.Admin = (() => {
     const m = A.menu.items.find(x => x.id === id); if (!m) return;
     m.aktif = !m.aktif; renderMenu();
     const r = await api('toggleMenu', { id, aktif: m.aktif });
-    if (!r.success) { m.aktif = !m.aktif; renderMenu(); toast(r.message, 'err'); return; }
+    if (!r.success) { if (r.data && r.data.menu) { A.menu = r.data.menu; cacheSet(uk('menu'), A.menu); renderMenu(); toast(r.message, 'info'); return; } m.aktif = !m.aktif; renderMenu(); toast(r.message, 'err'); return; }
     A.menu = r.data.menu; cacheSet(uk('menu'), A.menu); Store.del('c:boot'); renderMenu();
     toast(m.nama + (m.aktif ? ' diaktifkan' : ' dinonaktifkan'), 'ok');
   }
   async function deleteMenu(id) {
     const m = A.menu.items.find(x => x.id === id); if (!m) return;
+    A.delBusy = A.delBusy || new Set();
+    if (A.delBusy.has(id)) return;                              // cegah klik ganda
     if (!confirm('Hapus menu "' + m.nama + '" beserta ' + m.varian.length + ' variannya?' + (m.foto ? '\nFoto menu di Google Drive juga dipindahkan ke Sampah.' : '') + '\n\nRiwayat pesanan lama tetap aman. Tindakan ini tidak bisa dibatalkan.\n(Tip: gunakan sakelar Status untuk menyembunyikan sementara.)')) return;
     const backup = A.menu.items.slice();
     A.menu.items = A.menu.items.filter(x => x.id !== id);
     if (A.edit && A.edit.id === id) A.edit = null;
     renderEditor(); renderMenu();
+    A.delBusy.add(id);
     const r = await api('deleteMenu', { id });
+    A.delBusy.delete(id);
     if (!r.success) { A.menu.items = backup; renderMenu(); toast(r.message, 'err'); return; }
     A.menu = r.data.menu; cacheSet(uk('menu'), A.menu); Store.del('c:boot'); renderMenu();
-    toast('Menu "' + m.nama + '" dihapus', 'ok');
+    toast(r.data.sudahTerhapus ? 'Menu "' + m.nama + '" sudah terhapus sebelumnya — daftar diperbarui' : 'Menu "' + m.nama + '" dihapus', r.data.sudahTerhapus ? 'info' : 'ok');
   }
   function openEditor(id) {
     const m = id ? A.menu.items.find(x => x.id === id) : null;
-    A.edit = m ? JSON.parse(JSON.stringify(m)) : { id: '', nama: '', kat: A.menu.kategori[0] || '', harga: '', stok: '', aktif: true, badge: '', desk: '', rating: 4.8, fotoUrl: '', foto: '', varian: [] };
+    A.edit = m ? JSON.parse(JSON.stringify(m)) : { id: '', nama: '', kat: A.menu.kategori[0] || '', harga: '', stok: '', aktif: true, desk: '', fotoUrl: '', foto: '', varian: [] };
     renderEditor(); renderMenu();
   }
   function renderEditor() {
@@ -441,8 +455,6 @@ window.Admin = (() => {
       + '<label class="field" data-f="kat"><span class="lbl"><span>Kategori<span class="req">*</span></span></span><span class="inp"><input name="kat" list="katlist" value="' + esc(E.kat) + '" maxlength="40"><datalist id="katlist">' + A.menu.kategori.map(k => '<option value="' + esc(k) + '">').join('') + '</datalist>' + ic('chev-down', 'sm') + '</span><span class="f-err"></span></label>'
       + '<div class="f2" style="margin-top:14px"><label class="field" data-f="harga"><span class="lbl"><span>Harga Dasar (Rp)<span class="req">*</span></span></span><span class="inp"><input name="harga" inputmode="numeric" value="' + esc(E.harga) + '"></span><span class="f-err"></span></label>'
       + '<label class="field" data-f="stok"><span class="lbl"><span>Stok<span class="req">*</span></span></span><span class="inp"><input name="stok" inputmode="numeric" value="' + esc(E.stok) + '"></span><span class="f-err"></span></label></div>'
-      + '<div class="f2" style="margin-top:14px"><label class="field"><span class="lbl">Badge</span><span class="inp"><select name="badge">' + ['', 'Bestseller', 'Promo', 'Baru'].map(b => '<option value="' + b + '"' + (E.badge === b ? ' selected' : '') + '>' + (b || 'Tanpa badge') + '</option>').join('') + '</select></span></label>'
-      + '<label class="field"><span class="lbl">Rating</span><span class="inp"><input name="rating" inputmode="decimal" value="' + esc(E.rating || '') + '"></span></label></div>'
       + '<label class="field" style="margin-top:14px"><span class="lbl"><span>Deskripsi</span><span class="opt-t">Opsional</span></span><span class="inp"><textarea name="desk" rows="2" maxlength="300">' + esc(E.desk) + '</textarea></span></label>'
       + '<div class="field" style="margin-top:14px"><span class="lbl">Foto Menu</span><label class="drop" data-drop>' + (E.foto ? '<img class="prev" src="https://drive.google.com/thumbnail?id=' + esc(E.foto) + '&sz=w600" alt="" referrerpolicy="no-referrer">' : '<span class="d-ic">' + ic('upload') + '</span>')
       + '<b data-dtxt>' + (E.foto ? 'Ganti foto' : 'Seret &amp; lepas foto di sini') + '</b><div class="muted tiny">atau klik untuk memilih file (PNG, JPG maks. 2MB) — otomatis dikecilkan</div><input type="file" accept="image/png,image/jpeg,image/webp" data-file></label>'
@@ -522,8 +534,9 @@ window.Admin = (() => {
     $$('.field[data-f]', form).forEach(f => { const m = errs[f.dataset.f]; f.classList.toggle('err', !!m); $('.f-err', f).textContent = m || ''; });
     if (Object.keys(errs).length) { toast('Periksa isian yang ditandai', 'err'); return; }
     const btn = $('[data-esave]', panel); btnBusy(btn, true, 'Menyimpan…');
-    const r = await api('saveMenu', { menu: { id: E.id, nama: E.nama, kat: E.kat, harga: +E.harga, stok: +E.stok, aktif: E.aktif, badge: E.badge, desk: E.desk, rating: E.rating, fotoUrl: E.fotoUrl }, varian: E.varian.filter(v => String(v.nama).trim()).map(v => ({ id: v.id, nama: v.nama, harga: +v.harga || 0, grup: v.grup, wajib: !!v.wajib })) });
+    const r = await api('saveMenu', { menu: { id: E.id, nama: E.nama, kat: E.kat, harga: +E.harga, stok: +E.stok, aktif: E.aktif, desk: E.desk, fotoUrl: E.fotoUrl }, varian: E.varian.filter(v => String(v.nama).trim()).map(v => ({ id: v.id, nama: v.nama, harga: +v.harga || 0, grup: v.grup, wajib: !!v.wajib })) });
     btnBusy(btn, false);
+    if (!r.success && r.data && r.data.code === 'NOT_FOUND') { A.menu = r.data.menu; cacheSet(uk('menu'), A.menu); A.edit = null; renderEditor(); renderMenu(); toast(r.message, 'info'); return; }
     if (!r.success) { if (r.data && r.data.fields) Object.keys(r.data.fields).forEach(k => { const f = $('[data-f="' + k + '"]', form); if (f) { f.classList.add('err'); $('.f-err', f).textContent = r.data.fields[k]; } }); toast(r.message, 'err'); return; }
     A.menu = r.data.menu; cacheSet(uk('menu'), A.menu); Store.del('c:boot');
     toast((E.id ? 'Perubahan disimpan: ' : 'Menu ditambahkan: ') + E.nama, 'ok');
@@ -624,12 +637,12 @@ window.Admin = (() => {
       const rows = repRows();
       const sheet1 = [['Laporan Penjualan Harian — ' + R.toko], [R.outlet + ' · ' + R.label], [],
         ['Total Pesanan', R.ringkas.pesanan], ['Total Omzet', R.ringkas.omzet], ['Rata-rata per Pesanan', R.ringkas.rata], ['Selesai', R.ringkas.selesai], ['Batal', R.ringkas.batal], ['Menu Terlaris', R.top[0] ? R.top[0].nama + ' (' + R.top[0].qty + ' porsi)' : '-'], [],
-        { h: true, r: ['ID Pesanan', 'Jam', 'Pelanggan', 'No. WhatsApp', 'Menu Dipesan', 'Metode', 'Pembayaran', 'Status Bayar', 'Promo', 'Diskon', 'Total', 'Status'] }]
-        .concat(rows.map(o => [o.id, o.jam, o.nama, o.wa, o.menu, o.metode, o.bayar || '', o.statusBayar || '', o.promo || '', o.diskon || 0, o.total, o.status]));
+        { h: true, r: ['ID Pesanan', 'Jam', 'Pelanggan', 'No. WhatsApp', 'Menu Dipesan', 'Metode', 'Pembayaran', 'Status Bayar', 'Total', 'Status'] }]
+        .concat(rows.map(o => [o.id, o.jam, o.nama, o.wa, o.menu, o.metode, o.bayar || '', o.statusBayar || '', o.total, o.status]));
       (R.perBayar || []).forEach((b, i) => sheet1.splice(9 + i, 0, ['Omzet ' + b.bayar, b.omzet]));
       const sheet2 = [{ h: true, r: ['Jam', 'Jumlah Pesanan', 'Omzet'] }].concat(R.hourly.map(h => [h.jam, h.n, h.omzet]));
       const sheet3 = [{ h: true, r: ['Peringkat', 'Menu', 'Porsi Terjual'] }].concat(R.top.map((t, i) => [i + 1, t.nama, t.qty]));
-      download(XLSXMini.build([{ name: 'Transaksi', rows: sheet1, widths: [20, 10, 22, 16, 50, 16, 12, 12, 12, 12, 14, 12] }, { name: 'Per Jam', rows: sheet2, widths: [10, 16, 16] }, { name: 'Menu Terlaris', rows: sheet3, widths: [12, 34, 16] }]), 'Laporan-BananaBestie-' + R.date + '.xlsx');
+      download(XLSXMini.build([{ name: 'Transaksi', rows: sheet1, widths: [20, 10, 22, 16, 50, 16, 12, 12, 14, 12] }, { name: 'Per Jam', rows: sheet2, widths: [10, 16, 16] }, { name: 'Menu Terlaris', rows: sheet3, widths: [12, 34, 16] }]), 'Laporan-BananaBestie-' + R.date + '.xlsx');
       toast('Excel diunduh', 'ok');
     } catch (err) { toast('Gagal membuat Excel: ' + err.message, 'err'); }
     btnBusy(b, false);
@@ -647,16 +660,20 @@ window.Admin = (() => {
 
   /* ======================= PENGATURAN ======================= */
   const SET_GROUPS = [
-    ['Profil Toko', 'store', [['Nama_Toko', 'Nama Toko'], ['Nama_Outlet', 'Nama Outlet'], ['Tagline', 'Tagline'], ['Instagram', 'Instagram (tanpa @)'], ['Alamat_Toko', 'Alamat Outlet', 'area'], ['Tentang', 'Tentang Toko', 'area']]],
+    ['Profil Toko', 'store', [['Nama_Toko', 'Nama Toko'], ['Nama_Outlet', 'Nama Outlet'], ['Tagline', 'Tagline'], ['Instagram', 'Instagram (tanpa @)'], ['Banner_Judul', 'Judul Banner Beranda'], ['Banner_Teks', 'Teks Banner Beranda', 'area'], ['Alamat_Toko', 'Alamat Outlet', 'area'], ['Tentang', 'Tentang Toko', 'area']]],
     ['WhatsApp', 'chat', [['No_WA_Admin', 'No. WA Admin — penerima pesanan', 'tel'], ['No_WA_Toko', 'No. WA Toko — pertanyaan umum', 'tel'], ['WA_Otomatis', 'Setelah pesan, pelanggan langsung diarahkan ke WA admin', 'bool']]],
     ['Operasional', 'clock', [['Terima_Pesanan', 'Toko sedang menerima pesanan', 'bool'], ['Jam_Buka', 'Jam Buka', 'time'], ['Jam_Tutup', 'Jam Tutup', 'time'], ['Zona_Waktu_Label', 'Label Zona Waktu'], ['Estimasi_Menit', 'Estimasi Siap (menit)', 'num'], ['Kategori', 'Urutan Kategori (pisahkan koma)', 'area']]],
     ['Pengantaran', 'bike', [['Ongkir_Antar', 'Ongkir Antar (Rp) — 0 = dikonfirmasi via WA', 'num'], ['Akurasi_Lokasi_Maks', 'Batas akurasi GPS pelanggan (meter)', 'num']]],
     ['Pembayaran', 'wallet', [['Bayar_Tunai', 'Tunai', 'bool'], ['Bayar_Transfer', 'Transfer Bank', 'bool'], ['Bank_Nama', 'Nama Bank'], ['Bank_Rekening', 'Nomor Rekening', 'tel'], ['Bank_Atas_Nama', 'Atas Nama Rekening'], ['Bayar_QRIS', 'QRIS', 'bool'], ['QRIS_Foto', 'Gambar QRIS', 'qris']]],
     ['Notifikasi Email', 'send', [['Email_Notifikasi', 'Kirim email ke admin setiap ada pesanan baru', 'bool'], ['Email_Tujuan', 'Email tujuan (kosong = semua admin, pisahkan koma)']]]
   ];
+  const pwField = (name, label, ph, auto) => '<label class="field" data-af="' + name + '" style="margin-top:12px"><span class="lbl">' + label + '</span><span class="inp">' + ic('lock', 'sm') + '<input type="password" name="' + name + '" autocomplete="' + (auto || 'new-password') + '" placeholder="' + esc(ph || '') + '" maxlength="64"><button type="button" class="icon-btn" data-peek2 aria-label="Tampilkan sandi" style="width:40px;height:40px;margin-right:-10px">' + ic('eye', 'sm') + '</button></span><span class="f-err"></span></label>';
+  const txtField = (name, label, val, ph, attrs) => '<label class="field" data-af="' + name + '" style="margin-top:12px"><span class="lbl">' + label + '</span><span class="inp"><input name="' + name + '" value="' + esc(val || '') + '" placeholder="' + esc(ph || '') + '"' + (attrs || '') + '></span><span class="f-err"></span></label>';
+  function showErrs(root, fields) { Object.keys(fields || {}).forEach(k => { const f = $('[data-af="' + k + '"]', root); if (f) { f.classList.add('err'); const e = $('.f-err', f); if (e) e.textContent = fields[k]; } }); }
+  function clearErrs(root) { $$('.field.err', root).forEach(f => f.classList.remove('err')); }
   function mountSettings(el) {
     A.set = { data: null, draft: {} };
-    el.innerHTML = '<div class="v-head"><div><div class="eyebrow" style="color:var(--text-2)">Banana Bestie / Pengaturan</div><h1>Pengaturan</h1><p>Profil toko, WhatsApp, pembayaran, admin, dan promo</p></div>'
+    el.innerHTML = '<div class="v-head"><div><div class="eyebrow" style="color:var(--text-2)">Banana Bestie / Pengaturan</div><h1>Pengaturan</h1><p>Akun, profil toko, WhatsApp, pembayaran, dan admin</p></div>'
       + '<div class="v-tools"><button class="btn btn-white" data-sreload>' + ic('refresh', 'sm') + 'Muat Ulang</button><button class="btn btn-primary" data-ssave>' + ic('save', 'sm') + 'Simpan Pengaturan</button></div></div>'
       + '<div data-sbody><div class="t-empty"><span class="spin" style="display:inline-block"></span><p>Memuat pengaturan…</p></div></div>'
       + '<div class="save-bar" data-sbar hidden><span class="bold">Ada perubahan yang belum disimpan</span><button class="btn btn-soft btn-sm" data-sundo>Batalkan</button><button class="btn btn-primary btn-sm" data-ssave>' + ic('save', 'xs') + 'Simpan</button></div>';
@@ -666,6 +683,7 @@ window.Admin = (() => {
       const f = e.target.closest('.field'); if (f) f.classList.remove('err');
     });
     el.addEventListener('click', e => {
+      const pk = e.target.closest('[data-peek2]'); if (pk) { const i = pk.parentNode.querySelector('input'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; pk.innerHTML = ic(show ? 'eye-off' : 'eye', 'sm'); return; }
       const t = e.target.closest('button[data-sk]');
       if (t) { const k = t.dataset.sk, cur = sVal(k) === 'TRUE'; A.set.draft[k] = cur ? 'FALSE' : 'TRUE'; t.classList.toggle('on', !cur); t.setAttribute('aria-checked', String(!cur)); markDirty(el); return; }
       if (e.target.closest('[data-ssave]')) { saveSettings(el); return; }
@@ -673,10 +691,9 @@ window.Admin = (() => {
       if (e.target.closest('[data-sreload]')) { loadSettings(true); return; }
       if (e.target.closest('[data-qdel]')) { A.set.draft.QRIS_Foto = ''; markDirty(el); renderSettings(true); return; }
       const ad = e.target.closest('[data-adel]'); if (ad) { deleteAdmin(ad.dataset.adel); return; }
-      if (e.target.closest('[data-aadd]')) { addAdmin(el); return; }
-      const pe = e.target.closest('[data-pedit]'); if (pe) { openPromo(pe.dataset.pedit); return; }
-      if (e.target.closest('[data-padd]')) { openPromo(''); return; }
-      const pd = e.target.closest('[data-pdel]'); if (pd) { deletePromo(pd.dataset.pdel); return; }
+      const ae = e.target.closest('[data-aedit]'); if (ae) { openAdmin(ae.dataset.aedit); return; }
+      if (e.target.closest('[data-aadd]')) { openAdmin(''); return; }
+      if (e.target.closest('[data-accsave]')) { saveMyAccount(el); return; }
     });
     el.addEventListener('change', e => { if (e.target.matches('[data-qfile]') && e.target.files[0]) uploadQris(e.target.files[0]); });
   }
@@ -685,9 +702,20 @@ window.Admin = (() => {
   function loadSettings(force) {
     return swr(uk('settings'), 'settingsAdmin', {}, d => { A.set.data = d; renderSettings(); }, { fresh: 60000, force, onError: r => { $('[data-sbody]').innerHTML = '<div class="t-empty">' + esc(r.message) + '</div>'; } });
   }
+  function accountHtml() {
+    const me = A.sess.me || {}, D = A.set.data, mine = D.admins.find(a => a.email === me.email) || {};
+    if (me.darurat) return '<section class="card card-p acc-card"><div class="f-sec-h"><span class="s-ic">' + ic('lock') + '</span><div><h2>Akun Saya</h2><p>Anda masuk dengan akses darurat</p></div></div><div class="info-box">' + ic('info') + '<span>Akses darurat tidak punya username pribadi. Buat akun di bagian <b>Admin</b> (isi username & sandi), lalu keluar dan masuk dengan akun tersebut.</span></div></section>';
+    return '<section class="card card-p acc-card" data-acc><div class="f-sec-h"><span class="s-ic">' + ic('lock') + '</span><div><h2>Akun Saya</h2><p>Username & sandi untuk masuk panel admin</p></div></div>'
+      + '<div class="set-row"><span class="ini ' + iniCls(me.email) + '">' + esc(initials(me.nama || me.email)) + '</span><div class="grow" style="min-width:0"><b class="ell" style="font-size:14px">' + esc(me.nama || '') + '</b><small class="ell" style="display:block">' + esc(me.email) + '</small></div>' + (mine.punyaSandi ? '<span class="pill gs">Sandi aktif</span>' : '<span class="pill r">Belum ada sandi</span>') + '</div>'
+      + txtField('username', 'Username', mine.username || '', 'mis. kasir.bestie', ' autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30"')
+      + (mine.punyaSandi ? pwField('passLama', 'Sandi lama', 'Wajib bila mengganti sandi', 'current-password') : '')
+      + pwField('passBaru', mine.punyaSandi ? 'Sandi baru (kosongkan bila tidak diganti)' : 'Buat sandi', 'Min. 8 karakter, huruf & angka')
+      + pwField('passUlang', 'Ulangi sandi baru', '')
+      + '<p class="tiny muted" style="margin-top:8px">Setelah sandi diganti, perangkat lain yang memakai akun ini otomatis keluar.</p>'
+      + '<button type="button" class="btn btn-primary btn-block" style="margin-top:12px" data-accsave>' + ic('save', 'sm') + 'Simpan Akun</button></section>';
+  }
   function renderSettings(keepDraft) {
     const el = $('[data-view="pengaturan"]'), D = A.set.data; if (!el || !D) return;
-    if (!keepDraft) { /* draft dipertahankan bila ada */ }
     const ket = {}; D.settings.forEach(x => { ket[x.k] = x.ket; });
     const field = ([k, label, type]) => {
       const v = sVal(k);
@@ -699,21 +727,19 @@ window.Admin = (() => {
           + (id ? '<button type="button" class="btn btn-danger btn-sm" data-qdel>' + ic('trash', 'xs') + 'Hapus QRIS</button>' : '') + '<span class="tiny muted" data-qtxt>PNG/JPG dari aplikasi merchant QRIS</span></div></div><span class="f-err"></span></div>';
       }
       const inp = type === 'area' ? '<textarea data-sk="' + k + '" rows="2">' + esc(v) + '</textarea>' : '<input data-sk="' + k + '" value="' + esc(v) + '"' + (type === 'tel' || type === 'num' ? ' inputmode="numeric"' : '') + (type === 'time' ? ' type="time"' : '') + '>';
-      return '<label class="field" data-skf="' + k + '" style="margin-top:14px"><span class="lbl"><span>' + esc(label) + '</span></span><span class="inp">' + inp + '</span>' + (ket[k] && type !== 'area' ? '<span class="tiny muted" style="display:block;margin-top:4px">' + esc(ket[k]) + '</span>' : '') + '<span class="f-err"></span></label>';
+      return '<label class="field" data-skf="' + k + '" style="margin-top:14px"><span class="lbl"><span>' + esc(label) + '</span></span><span class="inp">' + inp + '</span><span class="f-err"></span></label>';
     };
     const me = A.sess.me || {};
-    const TIPE_TXT = p => p.tipe === 'PERSEN' ? p.nilai + '%' + (p.maks ? ' (maks ' + rp(p.maks) + ')' : '') : p.tipe === 'NOMINAL' ? 'Potongan ' + rp(p.nilai) : 'Gratis ' + ((D.menus.find(m => m.id === p.gratisMenu) || {}).nama || p.gratisMenu);
-    $('[data-sbody]', el).innerHTML = '<div class="set-grid">' + SET_GROUPS.map(([t, icn, fs]) => '<section class="card card-p"><div class="f-sec-h" style="margin-bottom:4px"><span class="s-ic">' + ic(icn) + '</span><h2>' + t + '</h2></div>' + fs.map(field).join('')
+    $('[data-sbody]', el).innerHTML = '<div class="set-grid">' + accountHtml()
+      + '<section class="card card-p"><div class="row between" style="margin-bottom:12px"><div class="f-sec-h" style="margin:0"><span class="s-ic">' + ic('user') + '</span><div><h2>Admin</h2><p>Siapa saja yang boleh masuk panel admin</p></div></div><button type="button" class="btn btn-primary btn-sm" data-aadd>' + ic('user-plus', 'xs') + 'Admin</button></div>'
+      + D.admins.map(a => '<div class="set-row" style="margin-top:8px"><span class="ini ' + iniCls(a.email) + '">' + esc(initials(a.nama || a.email)) + '</span><div class="grow" style="min-width:0"><b class="ell" style="font-size:14px">' + esc(a.nama || '—') + (a.email === me.email ? ' <span class="pill gs" style="font-size:11px">Anda</span>' : '') + '</b>'
+        + '<small class="ell" style="display:block">' + (a.username ? '@' + esc(a.username) + ' · ' : '<span style="color:var(--danger)">belum ada username</span> · ') + esc(a.email) + '</small></div>'
+        + '<button class="icon-btn" data-aedit="' + esc(a.email) + '" aria-label="Atur akun ' + esc(a.email) + '" title="Atur username / sandi">' + ic('pencil', 'sm') + '</button>'
+        + (a.email === me.email ? '' : '<button class="icon-btn del-btn" data-adel="' + esc(a.email) + '" aria-label="Hapus admin ' + esc(a.email) + '">' + ic('trash', 'sm') + '</button>') + '</div>').join('')
+      + '</section>'
+      + SET_GROUPS.map(([t, icn, fs]) => '<section class="card card-p"><div class="f-sec-h" style="margin-bottom:4px"><span class="s-ic">' + ic(icn) + '</span><h2>' + t + '</h2></div>' + fs.map(field).join('')
       + (t === 'Pembayaran' ? '<p class="tiny muted" style="margin-top:10px">Transfer hanya tampil bila nomor rekening terisi; QRIS hanya tampil bila gambar QRIS sudah diunggah.</p>' : '') + '</section>').join('')
-      + '<section class="card card-p"><div class="f-sec-h" style="margin-bottom:12px"><span class="s-ic">' + ic('user') + '</span><div><h2>Admin</h2><p>Email Google yang boleh masuk panel admin</p></div></div>'
-      + D.admins.map(a => '<div class="set-row" style="margin-top:8px"><span class="ini ' + iniCls(a.email) + '">' + esc(initials(a.nama || a.email)) + '</span><div class="grow" style="min-width:0"><b class="ell" style="font-size:14px">' + esc(a.nama || '—') + '</b><small class="ell" style="display:block">' + esc(a.email) + '</small></div>'
-        + (a.email === me.email ? '<span class="pill gs">Anda</span>' : '<button class="icon-btn del-btn" data-adel="' + esc(a.email) + '" aria-label="Hapus admin ' + esc(a.email) + '">' + ic('trash', 'sm') + '</button>') + '</div>').join('')
-      + '<div class="f2" style="margin-top:14px"><label class="field" data-af="email"><span class="lbl">Email Google</span><span class="inp"><input type="email" data-anew="email" placeholder="nama@gmail.com"></span><span class="f-err"></span></label><label class="field"><span class="lbl">Nama</span><span class="inp"><input data-anew="nama" placeholder="Kasir"></span></label></div>'
-      + '<button type="button" class="btn btn-soft btn-block" style="margin-top:12px" data-aadd>' + ic('user-plus', 'sm') + 'Tambah Admin</button></section>'
-      + '<section class="card card-p"><div class="row between" style="margin-bottom:12px"><div class="f-sec-h" style="margin:0"><span class="s-ic">' + ic('ticket') + '</span><div><h2>Promo</h2><p>Tampil di halaman Offers & banner beranda</p></div></div><button type="button" class="btn btn-primary btn-sm" data-padd>' + ic('plus', 'xs') + 'Promo</button></div>'
-      + (D.promos.length ? D.promos.map(p => '<div class="set-row" style="margin-top:8px;align-items:flex-start"><div class="grow" style="min-width:0"><div class="row" style="gap:6px;flex-wrap:wrap"><span class="pill y">' + esc(p.kode) + '</span>' + (p.aktif ? '<span class="pill gs">Aktif</span>' : '<span class="pill n">Nonaktif</span>') + (p.banner ? '<span class="pill c">Banner</span>' : '') + '</div><b style="font-size:14px;display:block;margin-top:4px">' + esc(p.judul) + '</b><small>' + esc(TIPE_TXT(p)) + (p.min ? ' · min ' + rp(p.min) : '') + (p.jamMulai ? ' · ' + p.jamMulai + '–' + p.jamSelesai : '') + '</small></div>'
-        + '<button class="icon-btn" data-pedit="' + esc(p.kode) + '" aria-label="Ubah promo ' + esc(p.kode) + '">' + ic('pencil', 'sm') + '</button><button class="icon-btn del-btn" data-pdel="' + esc(p.kode) + '" aria-label="Hapus promo ' + esc(p.kode) + '">' + ic('trash', 'sm') + '</button></div>').join('') : '<p class="muted">Belum ada promo.</p>')
-      + '</section></div>';
+      + '</div>';
     markDirty(el);
   }
   async function saveSettings(el) {
@@ -729,6 +755,22 @@ window.Admin = (() => {
     A.set.data = r.data; A.set.draft = {}; cacheSet(uk('settings'), r.data); Store.del('c:boot');
     renderSettings(); toast('Pengaturan disimpan & langsung berlaku', 'ok');
   }
+  async function saveMyAccount(el) {
+    const box = $('[data-acc]', el); if (!box) return;
+    clearErrs(box);
+    const v = n => { const i = $('[name="' + n + '"]', box); return i ? i.value : ''; };
+    const username = v('username').trim().toLowerCase(), baru = v('passBaru'), ulang = v('passUlang');
+    if (baru !== ulang) { showErrs(box, { passUlang: 'Sandi baru tidak sama.' }); return; }
+    const b = $('[data-accsave]', box); btnBusy(b, true, 'Menyimpan…');
+    const r = await api('saveMyAccount', { username, passLama: v('passLama'), passBaru: baru });
+    btnBusy(b, false);
+    if (!r.success) { showErrs(box, r.data && r.data.fields); toast(r.message + (r.data && r.data.fields ? ' ' + Object.values(r.data.fields)[0] : ''), 'err'); return; }
+    const me = Object.assign({}, A.sess.me, { username: r.data.username });
+    setSession(r.data.token || A.sess.token, me);
+    const em = $('.adm-top .email'); if (em) em.textContent = '@' + r.data.username;
+    A.set.data = r.data.settings; cacheSet(uk('settings'), r.data.settings); renderSettings(true);
+    toast(baru ? 'Username & sandi tersimpan. Gunakan untuk login berikutnya.' : 'Username tersimpan', 'ok');
+  }
   async function uploadQris(file) {
     const t = $('[data-qtxt]'); if (t) t.innerHTML = '<span class="spin" style="display:inline-block;vertical-align:middle;width:14px;height:14px"></span> Mengunggah…';
     try {
@@ -739,57 +781,36 @@ window.Admin = (() => {
       toast('Gambar QRIS terunggah — klik Simpan Pengaturan', 'ok');
     } catch (e) { if (t) t.textContent = 'Gagal: ' + e.message; toast(e.message, 'err'); }
   }
-  async function addAdmin(el) {
-    const email = $('[data-anew="email"]', el).value.trim(), nama = $('[data-anew="nama"]', el).value.trim();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { const f = $('[data-af="email"]', el); f.classList.add('err'); $('.f-err', f).textContent = 'Email tidak valid.'; return; }
-    const b = $('[data-aadd]', el); btnBusy(b, true, 'Menyimpan…');
-    const r = await api('saveAdmin', { email, nama });
-    btnBusy(b, false);
-    if (!r.success) { toast(r.message, 'err'); return; }
-    A.set.data = r.data; cacheSet(uk('settings'), r.data); renderSettings(true); toast('Admin ' + email + ' ditambahkan', 'ok');
+  /** Tambah admin baru atau atur username/sandi admin lain. */
+  function openAdmin(email) {
+    const a = email ? A.set.data.admins.find(x => x.email === email) : null;
+    openSheet('<h3>' + (a ? 'Atur Akun ' + esc(a.nama || a.email) : 'Tambah Admin') + '</h3><form data-aform novalidate>'
+      + txtField('email', 'Email', a ? a.email : '', 'nama@gmail.com', ' type="email" autocomplete="off"' + (a ? ' readonly' : ''))
+      + txtField('nama', 'Nama', a ? a.nama : '', 'Kasir', ' maxlength="60"')
+      + txtField('username', 'Username', a ? a.username : '', 'mis. kasir1', ' autocapitalize="none" spellcheck="false" maxlength="30" autocomplete="off"')
+      + pwField('password', a ? (a.punyaSandi ? 'Sandi baru (kosongkan bila tidak diubah)' : 'Buat sandi') : 'Sandi', 'Min. 8 karakter, huruf & angka')
+      + '<p class="tiny muted" style="margin-top:8px">Email dipakai juga untuk Login Google & notifikasi. ' + (a && a.punyaSandi ? 'Mengatur sandi baru akan mengeluarkan admin ini dari semua perangkat.' : '') + '</p>'
+      + '<button class="btn btn-primary btn-block" style="margin-top:16px" data-asave>' + ic('save', 'sm') + 'Simpan</button></form>', (sh, close) => {
+        const form = $('[data-aform]', sh);
+        form.addEventListener('click', e => { const pk = e.target.closest('[data-peek2]'); if (pk) { const i = pk.parentNode.querySelector('input'), show = i.type === 'password'; i.type = show ? 'text' : 'password'; pk.innerHTML = ic(show ? 'eye-off' : 'eye', 'sm'); } });
+        form.onsubmit = async e => {
+          e.preventDefault(); clearErrs(form);
+          const fd = new FormData(form), o = {}; fd.forEach((v, k) => { o[k] = String(v).trim(); });
+          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(o.email)) { showErrs(form, { email: 'Email tidak valid.' }); return; }
+          const b = $('[data-asave]', sh); btnBusy(b, true, 'Menyimpan…');
+          const r = await api('saveAdmin', { email: o.email, nama: o.nama, username: o.username.toLowerCase(), password: fd.get('password') });
+          btnBusy(b, false);
+          if (!r.success) { showErrs(form, r.data && r.data.fields); toast(r.message, 'err'); return; }
+          A.set.data = r.data; cacheSet(uk('settings'), r.data); renderSettings(true); close();
+          toast(a ? 'Akun ' + o.email + ' diperbarui' : 'Admin ' + o.email + ' ditambahkan', 'ok');
+        };
+      });
   }
   async function deleteAdmin(email) {
-    if (!confirm('Hapus admin ' + email + '?\nOrang ini langsung dikeluarkan dari panel admin di semua perangkat.')) return;
+    if (!confirm('Hapus admin ' + email + '?\nOrang ini langsung dikeluarkan dari panel admin di semua perangkat dan sandinya dihapus.')) return;
     const r = await api('deleteAdmin', { email });
     if (!r.success) { toast(r.message, 'err'); return; }
     A.set.data = r.data; cacheSet(uk('settings'), r.data); renderSettings(true); toast('Admin ' + email + ' dihapus', 'ok');
-  }
-  async function deletePromo(kode) {
-    if (!confirm('Hapus promo ' + kode + '? Pelanggan tidak bisa memakainya lagi.')) return;
-    const r = await api('deletePromo', { kode });
-    if (!r.success) { toast(r.message, 'err'); return; }
-    A.set.data = r.data; cacheSet(uk('settings'), r.data); Store.del('c:boot'); renderSettings(true); toast('Promo ' + kode + ' dihapus', 'ok');
-  }
-  function openPromo(kode) {
-    const D = A.set.data, p = kode ? D.promos.find(x => x.kode === kode) : { kode: '', judul: '', desk: '', label: '', tipe: 'PERSEN', nilai: 10, min: 0, maks: 0, jamMulai: '', jamSelesai: '', syaratMenu: '', syaratJumlah: 1, gratisMenu: '', aktif: true, banner: false };
-    if (!p) return;
-    const opt = (sel, emptyTxt) => '<option value="">' + emptyTxt + '</option>' + D.menus.map(m => '<option value="' + esc(m.id) + '"' + (m.id === sel ? ' selected' : '') + '>' + esc(m.nama) + '</option>').join('');
-    const fld = (n, label, val, attrs) => '<label class="field" data-pf="' + n + '" style="margin-top:12px"><span class="lbl">' + label + '</span><span class="inp"><input name="' + n + '" value="' + esc(val == null ? '' : val) + '"' + (attrs || '') + '></span><span class="f-err"></span></label>';
-    openSheet('<h3>' + (kode ? 'Ubah Promo ' + esc(kode) : 'Promo Baru') + '</h3><form data-pform novalidate>'
-      + '<div class="f2">' + fld('kode', 'Kode Promo', p.kode, ' maxlength="20" style="text-transform:uppercase"') + '<label class="field" data-pf="tipe" style="margin-top:12px"><span class="lbl">Tipe</span><span class="inp"><select name="tipe"><option value="PERSEN"' + (p.tipe === 'PERSEN' ? ' selected' : '') + '>Persen (%)</option><option value="NOMINAL"' + (p.tipe === 'NOMINAL' ? ' selected' : '') + '>Potongan (Rp)</option><option value="GRATIS"' + (p.tipe === 'GRATIS' ? ' selected' : '') + '>Gratis menu</option></select></span></label></div>'
-      + fld('judul', 'Judul', p.judul, ' maxlength="80"') + fld('desk', 'Deskripsi singkat', p.desk, ' maxlength="200"')
-      + '<div class="f2">' + fld('nilai', 'Nilai (% / Rp)', p.nilai, ' inputmode="numeric"') + fld('maks', 'Maks. diskon (Rp, opsional)', p.maks || '', ' inputmode="numeric"') + '</div>'
-      + '<div class="f2">' + fld('min', 'Min. belanja (Rp)', p.min || '', ' inputmode="numeric"') + fld('label', 'Label lingkaran (mis. 20%|OFF)', p.label, ' maxlength="20"') + '</div>'
-      + '<div class="f2">' + fld('jamMulai', 'Jam mulai (opsional)', p.jamMulai, ' type="time"') + fld('jamSelesai', 'Jam selesai', p.jamSelesai, ' type="time"') + '</div>'
-      + '<div class="f2"><label class="field" data-pf="syaratMenu" style="margin-top:12px"><span class="lbl">Syarat beli menu</span><span class="inp"><select name="syaratMenu">' + opt(p.syaratMenu, 'Tanpa syarat') + '</select></span><span class="f-err"></span></label>' + fld('syaratJumlah', 'Jumlah syarat', p.syaratJumlah || 1, ' inputmode="numeric"') + '</div>'
-      + '<label class="field" data-pf="gratisMenu" style="margin-top:12px"><span class="lbl">Menu gratis (khusus tipe Gratis)</span><span class="inp"><select name="gratisMenu">' + opt(p.gratisMenu, '— pilih —') + '</select></span><span class="f-err"></span></label>'
-      + '<div class="row" style="gap:16px;margin-top:14px;flex-wrap:wrap"><label class="chk"><input type="checkbox" name="aktif"' + (p.aktif ? ' checked' : '') + '>Aktif</label><label class="chk"><input type="checkbox" name="banner"' + (p.banner ? ' checked' : '') + '>Tampilkan di banner beranda</label></div>'
-      + '<button class="btn btn-primary btn-block" style="margin-top:18px" data-psave>' + ic('save', 'sm') + 'Simpan Promo</button>'
-      + (kode ? '<button type="button" class="btn btn-danger btn-block" style="margin-top:10px" data-pdel2>' + ic('trash', 'sm') + 'Hapus Promo</button>' : '') + '</form>', (sh, close) => {
-        const form = $('[data-pform]', sh);
-        const d2 = $('[data-pdel2]', sh); if (d2) d2.onclick = () => { close(); deletePromo(kode); };
-        form.onsubmit = async e => {
-          e.preventDefault();
-          const fd = new FormData(form), o = {};
-          fd.forEach((v, k) => { o[k] = v; });
-          o.kode = String(o.kode || '').toUpperCase(); o.aktif = !!form.aktif.checked; o.banner = !!form.banner.checked;
-          const b = $('[data-psave]', sh); btnBusy(b, true, 'Menyimpan…');
-          const r = await api('savePromo', { orig: kode, promo: o });
-          btnBusy(b, false);
-          if (!r.success) { if (r.data && r.data.fields) Object.keys(r.data.fields).forEach(k => { const f = $('[data-pf="' + k + '"]', sh); if (f) { f.classList.add('err'); $('.f-err', f).textContent = r.data.fields[k]; } }); toast(r.message, 'err'); return; }
-          A.set.data = r.data; cacheSet(uk('settings'), r.data); Store.del('c:boot'); renderSettings(true); close(); toast('Promo ' + o.kode + ' disimpan', 'ok');
-        };
-      });
   }
 
   return { route, leave, loadReport, state: A };

@@ -5,7 +5,7 @@
    ========================================================================== */
 'use strict';
 
-const APP_VER = '1.1.0';
+const APP_VER = '1.2.0';
 const LS = 'bb:v1:';
 const GAS_URL = (window.APP_CONFIG && window.APP_CONFIG.GAS_URL) || '';
 const API_READY = /^https?:\/\/.+\/exec(\?.*)?$/.test(GAS_URL) && !/GANTI_DENGAN/.test(GAS_URL);
@@ -254,7 +254,7 @@ function renderHeader(def, param) {
     const s = (window.Shop && Shop.settings()) || {};
     h.innerHTML = '<div class="wrap hdr-in">'
       + '<a class="brand" href="#/" aria-label="Beranda"><span class="logo"><img src="./icons/logo-128.png" alt="" width="34" height="34"></span><span class="brand-txt"><div class="brand-hi">Hi, Bestie!</div><div class="brand-name">' + esc((s.Nama_Toko || 'BANANA BESTIE') + ' · ' + (def.title || 'Home')) + '</div></span></a>'
-      + '<nav class="topnav" aria-label="Navigasi"><a href="#/" data-tab="home">' + ic('home', 'sm') + 'Home</a><a href="#/menu" data-tab="menu">' + ic('menu', 'sm') + 'Menu</a><a href="#/offers" data-tab="offers">' + ic('tag', 'sm') + 'Offers</a><a href="#/profile" data-tab="profile">' + ic('user', 'sm') + 'Profile</a></nav>'
+      + '<nav class="topnav" aria-label="Navigasi"><a href="#/" data-tab="home">' + ic('home', 'sm') + 'Home</a><a href="#/menu" data-tab="menu">' + ic('menu', 'sm') + 'Menu</a><a href="#/pesanan" data-tab="pesanan">' + ic('receipt', 'sm') + 'Pesanan</a><a href="#/profile" data-tab="profile">' + ic('user', 'sm') + 'Profile</a></nav>'
       + '<div class="hdr-act"><a class="icon-btn" href="#/pesanan" aria-label="Pesanan saya">' + ic('bell') + '<span class="count y" data-bell-count></span></a>'
       + '<a class="icon-btn" href="#/cart" aria-label="Keranjang">' + ic('cart') + '<span class="count b" data-cart-count></span></a>'
       + '<a class="avatar-btn" href="#/profile" aria-label="Profil">' + ic('user') + '</a></div></div>';
@@ -290,7 +290,7 @@ addEventListener('online', syncOnline); addEventListener('offline', syncOnline);
 
 /* ---------- Boot ---------- */
 function bootIcons() {
-  const map = { home: 'home', menu: 'menu', cart: 'cart', offers: 'tag', profile: 'user' };
+  const map = { home: 'home', menu: 'menu', cart: 'cart', pesanan: 'receipt', profile: 'user' };
   $$('#bnav a').forEach(a => { const s = a.querySelector('svg.ic'); if (s) s.outerHTML = ic(map[a.dataset.tab]); });
 }
 document.addEventListener('DOMContentLoaded', () => {
