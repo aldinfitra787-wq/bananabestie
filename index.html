@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>BANANA BESTIE — Pesan Camilan Pisang Online</title>
+  <meta name="description" content="Pesan camilan pisang favoritmu di BANANA BESTIE tanpa antre chat. Pilih varian, lihat total otomatis, dan pesan kapan saja.">
+  <meta name="theme-color" content="#FFF8E7">
+  <link rel="manifest" href="./manifest.json">
+  <link rel="icon" type="image/png" href="./icons/favicon-64.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Banana Bestie">
+  <link rel="preconnect" href="https://script.google.com">
+  <link rel="preconnect" href="https://script.googleusercontent.com" crossorigin>
+  <link rel="preconnect" href="https://drive.google.com">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" media="print" onload="this.media='all'">
+  <link rel="stylesheet" href="./css/app.css?v=1.0.0">
+  <script>
+    (function () { try { if (localStorage.getItem('bb:v1:theme') === '"dark"') document.documentElement.setAttribute('data-theme', 'dark'); } catch (e) {} })();
+  </script>
+</head>
+<body>
+  <div id="offline" class="offline-bar" hidden>Kamu sedang offline — menampilkan data tersimpan</div>
+  <header class="hdr" id="hdr"></header>
+  <main id="app" tabindex="-1"></main>
+  <nav class="bnav" id="bnav" aria-label="Navigasi utama" hidden>
+    <div class="bnav-in">
+      <a href="#/" data-tab="home"><svg class="ic" aria-hidden="true"></svg><span>Home</span></a>
+      <a href="#/menu" data-tab="menu"><svg class="ic" aria-hidden="true"></svg><span>Menu</span></a>
+      <a href="#/cart" data-tab="cart" class="order" aria-label="Order / keranjang"><span class="order-fab"><svg class="ic" aria-hidden="true"></svg><span class="count b" data-cart-count></span></span><span>Order</span></a>
+      <a href="#/offers" data-tab="offers"><svg class="ic" aria-hidden="true"></svg><span>Offers</span></a>
+      <a href="#/profile" data-tab="profile"><svg class="ic" aria-hidden="true"></svg><span>Profile</span></a>
+    </div>
+  </nav>
+  <div id="cta"></div>
+  <div class="toasts" id="toasts" role="status" aria-live="polite"></div>
+  <div id="overlay"></div>
+  <noscript><p style="padding:24px;font-family:sans-serif">Aktifkan JavaScript untuk memesan di BANANA BESTIE.</p></noscript>
+
+  <script src="./js/config.js?v=1.0.0" defer></script>
+  <script src="./js/icons.js?v=1.0.0" defer></script>
+  <script src="./js/core.js?v=1.0.0" defer></script>
+  <script src="./js/shop.js?v=1.0.0" defer></script>
+</body>
+</html>
