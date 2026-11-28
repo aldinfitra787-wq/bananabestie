@@ -21,11 +21,11 @@ js/core.js          api() tahan jaringan, SWR, router, toast, tema
 js/shop.js          Halaman pelanggan
 js/admin.js         Panel admin (lazy)
 js/xlsx.js          Penulis Excel mini (lazy)
-icons/              Logo & ikon aplikasi
+icons/              Logo Banana_Bestie_MKW & ikon aplikasi
 ```
 
 ## Rute
 
 | Pelanggan | Admin |
 |---|---|
-| `#/` Beranda · `#/menu` · `#/item/ID` · `#/cart` · `#/checkout` · `#/sukses/ID` · `#/pesanan` · `#/offers` · `#/profile` | `#/admin/pesanan` · `#/admin/menu` · `#/admin/laporan` |
+| `#/` Beranda · `#/menu` · `#/item/ID` · `#/cart` · `#/checkout` · `#/sukses/ID` · `#/pesanan` · `#/offers` · `#/profile` | `#/admin/pesanan` · `#/admin/menu` · `#/admin/laporan` · `#/admin/pengaturan` |

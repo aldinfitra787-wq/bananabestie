@@ -129,7 +129,11 @@ const Shop = (() => {
     const r = await api('myOrders', { list: list.map(o => ({ id: o.id, akses: o.akses })) });
     if (!r.success) return;
     let changed = false;
-    r.data.forEach(x => { const o = S.orders.find(y => y.id === x.id); if (o && x.status && o.status !== x.status) { o.status = x.status; changed = true; if (x.status === 'Selesai') toast('Pesanan ' + o.id + ' sudah siap! 🍌', 'ok'); } });
+    r.data.forEach(x => {
+      const o = S.orders.find(y => y.id === x.id); if (!o) return;
+      if (x.status && o.status !== x.status) { o.status = x.status; changed = true; if (x.status === 'Selesai') toast('Pesanan ' + o.id + ' sudah siap! 🍌', 'ok'); }
+      if (x.statusBayar && o.statusBayar !== x.statusBayar) { o.statusBayar = x.statusBayar; changed = true; }
+    });
     if (changed) { Store.set('orders', S.orders); refreshBadges(); const def = Pages[Router.cur]; if (def && def.refreshOrders) def.refreshOrders(); }
   }
 
@@ -280,7 +284,7 @@ const Shop = (() => {
     const cls = ['', 'alt', 'alt2'];
     box.innerHTML = '<div class="carousel"><div class="car-track" data-track>' + items.map((p, i) =>
       '<div class="banner ' + cls[i % 3] + '"><div class="banner-txt"><span class="pill">Special Bestie Deal</span><h3>' + esc(p.judul) + '</h3><p>' + esc(p.desk) + '</p><button class="btn" data-order>Pesan Sekarang</button></div>'
-      + '<div class="banner-art"><img src="./icons/logo.svg" alt="" width="92" height="92"></div></div>').join('') + '</div>'
+      + '<div class="banner-art"><img src="./icons/logo-288.webp" alt="" width="92" height="92"></div></div>').join('') + '</div>'
       + (items.length > 1 ? '<div class="dots">' + items.map((_, i) => '<button aria-label="Banner ' + (i + 1) + '"' + (i ? '' : ' class="on"') + ' data-dot="' + i + '"></button>').join('') + '</div>' : '') + '</div>';
     const track = $('[data-track]', box);
     const dots = $$('[data-dot]', box);
@@ -437,6 +441,9 @@ const Shop = (() => {
   function renderCheckout(el) {
     const body = $('[data-body]', el), s = settings();
     S.checkoutReq = S.checkoutReq || uid();
+    const methods = s.Metode_Bayar && s.Metode_Bayar.length ? s.Metode_Bayar : ['Tunai'];
+    if (!methods.includes(S.form.bayar)) S.form.bayar = methods[0];
+    const PAY_IC = { Tunai: 'cash', Transfer: 'bank', QRIS: 'qr' };
     body.innerHTML = '<form novalidate data-form>'
       + '<div class="card card-p" style="margin-top:14px"><div class="f-sec-h"><span class="s-ic">' + ic('smile') + '</span><div><h2>Data Pemesan</h2><p>Biar pesananmu nggak ketuker, Bestie!</p></div></div>'
       + fieldHtml('nama', 'Nama', 'user', 'Contoh: Nadia Bestie', { req: true, attrs: ' autocomplete="name" maxlength="60"' })
@@ -445,20 +452,39 @@ const Shop = (() => {
       + '<div class="card card-p" style="margin-top:14px"><div class="f-sec-h"><span class="s-ic b">' + ic('bag') + '</span><div><h2>Metode Pengambilan</h2></div></div>'
       + '<div class="seg" role="radiogroup" aria-label="Metode pengambilan"><button type="button" data-m="Ambil di Tempat" role="radio">' + ic('store', 'sm') + 'Ambil di Tempat</button><button type="button" data-m="Antar" role="radio">' + ic('bike', 'sm') + 'Antar</button></div>'
       + '<div data-mnote></div><div data-alamat></div></div>'
+      + '<div class="card card-p" style="margin-top:14px" data-f="bayar"><div class="f-sec-h"><span class="s-ic">' + ic('wallet') + '</span><div><h2>Metode Pembayaran</h2><p>Pilih cara bayar paling nyaman</p></div></div>'
+      + '<div class="pay-opts" role="radiogroup" aria-label="Metode pembayaran" style="grid-template-columns:repeat(' + methods.length + ',minmax(0,1fr))">' + methods.map(m => '<button type="button" class="pay-opt" data-pay="' + m + '" role="radio">' + ic(PAY_IC[m], 'lg') + '<span>' + m + '</span></button>').join('') + '</div>'
+      + '<span class="f-err"></span><div data-paynote></div></div>'
       + '<div class="card card-p" style="margin-top:14px"><div class="f-sec-h"><span class="s-ic">' + ic('receipt') + '</span><div class="grow"><h2>Ringkasan Pesanan</h2></div><span class="pill n" data-nitem></span></div><div data-lines></div>'
       + '<div data-sum style="margin-top:14px"></div></div>'
-      + '<p class="muted tiny" style="text-align:center;margin:16px 8px 0">Harga & stok dicek ulang oleh sistem saat pesanan dikirim. Pembayaran dilakukan saat ambil/antar.</p>'
+      + '<p class="muted tiny" style="text-align:center;margin:16px 8px 0">Harga & stok dicek ulang oleh sistem saat pesanan dikirim.' + (s.WA_Otomatis ? ' Setelah pesan, kamu akan diarahkan ke WhatsApp admin untuk konfirmasi.' : '') + '</p>'
       + '</form>';
     const form = $('[data-form]', body);
     const setM = m => {
       S.form.metode = m; Store.set('form', S.form);
       $$('[data-m]', form).forEach(b => { b.classList.toggle('on', b.dataset.m === m); b.setAttribute('aria-checked', String(b.dataset.m === m)); });
-      $('[data-mnote]', form).innerHTML = '<div class="info-box">' + ic('clock') + '<span>' + (m === 'Antar' ? 'Pesanan diantar setelah siap (±' + s.Estimasi_Menit + ' menit + perjalanan).' + (s.Ongkir_Antar ? ' Ongkir ' + rp(s.Ongkir_Antar) + '.' : ' Ongkir dibayar ke kurir / dikonfirmasi via WhatsApp.') : 'Siap diambil dalam ~' + s.Estimasi_Menit + ' menit di ' + esc(s.Nama_Outlet || s.Nama_Toko) + (s.Alamat_Toko ? ', ' + esc(s.Alamat_Toko) : '') + '.') + '</span></div>';
-      $('[data-alamat]', form).innerHTML = m === 'Antar' ? '<div style="margin-top:14px">' + fieldHtml('alamat', 'Alamat Antar', 'pin', 'Nama jalan, nomor rumah, patokan', { req: true, area: true }) + '</div>' : '';
+      $('[data-mnote]', form).innerHTML = '<div class="info-box">' + ic('clock') + '<span>' + (m === 'Antar' ? 'Pesanan diantar setelah siap (±' + s.Estimasi_Menit + ' menit + perjalanan).' + (s.Ongkir_Antar ? ' Ongkir ' + rp(s.Ongkir_Antar) + '.' : ' Ongkir dikonfirmasi admin via WhatsApp.') : 'Siap diambil dalam ~' + s.Estimasi_Menit + ' menit di ' + esc(s.Nama_Outlet || s.Nama_Toko) + (s.Alamat_Toko ? ', ' + esc(s.Alamat_Toko) : '') + '.') + '</span></div>';
+      $('[data-alamat]', form).innerHTML = m === 'Antar' ? '<div style="margin-top:14px">'
+        + '<div class="field" data-f="lokasi"><span class="lbl"><span>Lokasi Pengantaran<span class="req">*</span></span><span class="opt-t">GPS akurat</span></span><div data-locbox></div><span class="f-err"></span></div>'
+        + '<div style="margin-top:14px">' + fieldHtml('alamat', 'Alamat & Patokan', 'pin', 'Nama jalan, nomor rumah, warna pagar, patokan', { req: true, area: true }) + '</div></div>' : '';
+      if (m === 'Antar') renderLoc(form);
+      updateCheckoutSummary(el);
+    };
+    const setPay = p => {
+      S.form.bayar = p; Store.set('form', S.form);
+      $$('[data-pay]', form).forEach(b => { b.classList.toggle('on', b.dataset.pay === p); b.setAttribute('aria-checked', String(b.dataset.pay === p)); });
+      $('[data-paynote]', form).innerHTML = payInfoHtml(p, null);
+      setFieldErr(form, 'bayar', '');
       updateCheckoutSummary(el);
     };
     $$('[data-m]', form).forEach(b => b.onclick = () => setM(b.dataset.m));
+    $$('[data-pay]', form).forEach(b => b.onclick = () => setPay(b.dataset.pay));
     setM(S.form.metode === 'Antar' ? 'Antar' : 'Ambil di Tempat');
+    setPay(S.form.bayar);
+    form.addEventListener('click', e => {
+      if (e.target.closest('[data-getloc]')) { e.preventDefault(); startGeo(form); }
+      const c = e.target.closest('[data-copy]'); if (c) { e.preventDefault(); copyText(c.dataset.copy); }
+    });
     form.addEventListener('input', e => {
       const n = e.target.name; if (!n) return;
       if (n === 'wa') { const c = e.target.value.replace(/\D/g, ''); if (c !== e.target.value) e.target.value = c; }
@@ -468,14 +494,92 @@ const Shop = (() => {
     form.addEventListener('focusout', e => { if (e.target.name && e.target.value) validate(form, e.target.name); });
     form.addEventListener('submit', e => { e.preventDefault(); submitOrder(el); });
   }
+
+  /* ----- Info pembayaran (checkout & konfirmasi) ----- */
+  function payInfoHtml(p, total) {
+    const s = settings();
+    const tot = total ? ' <b>' + rp(total) + '</b>' : '';
+    if (p === 'Transfer') return '<div class="pay-box">' + '<div class="row between"><div><small class="muted bold">Transfer ke ' + esc(s.Bank_Nama || 'Bank') + '</small><div class="rek">' + esc(s.Bank_Rekening || '-') + '</div><small class="muted">a.n. ' + esc(s.Bank_Atas_Nama || '-') + '</small></div>'
+      + '<button type="button" class="btn btn-soft btn-sm" data-copy="' + esc(String(s.Bank_Rekening || '').replace(/\D/g, '')) + '">' + ic('copy', 'xs') + 'Salin</button></div>'
+      + '<p class="tiny muted" style="margin-top:10px">' + ic('info', 'xs') + ' Transfer' + tot + ' lalu kirim bukti transfer ke WhatsApp admin.</p></div>';
+    if (p === 'QRIS') return '<div class="pay-box" style="text-align:center">' + (s.QRIS_Id ? '<img class="qris" src="https://drive.google.com/thumbnail?id=' + encodeURIComponent(s.QRIS_Id) + '&sz=w600" alt="Kode QRIS ' + esc(s.Nama_Toko) + '" loading="lazy" referrerpolicy="no-referrer">' : '')
+      + '<p class="tiny muted" style="margin-top:8px">Scan QRIS dengan m-banking / e-wallet' + (tot ? ', bayar' + tot : '') + ', lalu kirim bukti ke WhatsApp admin.</p>'
+      + (s.QRIS_Id ? '<a class="btn btn-soft btn-sm" style="margin-top:8px" target="_blank" rel="noopener" href="https://drive.google.com/uc?export=download&id=' + encodeURIComponent(s.QRIS_Id) + '">' + ic('download', 'xs') + 'Simpan gambar QRIS</a>' : '') + '</div>';
+    return '<div class="info-box">' + ic('cash') + '<span>Bayar tunai' + tot + ' saat ' + (S.form.metode === 'Antar' ? 'pesanan tiba' : 'mengambil pesanan di outlet') + '.</span></div>';
+  }
+
+  /* ----- Lokasi GPS (wajib untuk Antar) ----- */
+  const Geo = { watch: null, timer: 0, busy: false, err: '' };
+  function locFresh() { const l = S.loc || Store.get('loc', null); if (l && Date.now() - l.t < 30 * 60000) { S.loc = l; return l; } return null; }
+  function mapEmbed(l) { return 'https://maps.google.com/maps?q=' + l.lat + ',' + l.lng + '&z=17&output=embed'; }
+  function mapLink(l) { return 'https://www.google.com/maps?q=' + l.lat + ',' + l.lng; }
+  function renderLoc(form) {
+    const box = $('[data-locbox]', form); if (!box) return;
+    const s = settings(), max = s.Akurasi_Lokasi_Maks || 100, l = locFresh();
+    if (Geo.busy) {
+      box.innerHTML = '<div class="loc-box"><div class="row"><span class="spin"></span><div><b>Mencari lokasi akurat…</b><div class="tiny muted">' + (l ? 'Akurasi saat ini ±' + l.acc + ' m (target ±' + max + ' m)' : 'Izinkan akses lokasi bila diminta browser') + '</div></div></div></div>';
+      return;
+    }
+    if (!l) {
+      box.innerHTML = '<div class="loc-box">' + (Geo.err ? '<div class="c-warn" style="margin:0 0 10px">' + ic('alert', 'xs') + esc(Geo.err) + '</div>' : '')
+        + '<button type="button" class="btn btn-accent btn-block" data-getloc>' + ic('locate', 'sm') + 'Kirim Lokasi Saya (GPS)</button>'
+        + '<p class="tiny muted" style="margin-top:8px">Wajib untuk pengantaran agar kurir tidak nyasar. Nyalakan GPS/Location di HP dan izinkan akses lokasi.</p></div>';
+      return;
+    }
+    const ok = l.acc <= max;
+    box.innerHTML = '<div class="loc-box ' + (ok ? 'ok' : 'bad') + '"><iframe class="loc-map" title="Peta lokasi pengantaran" src="' + esc(mapEmbed(l)) + '" loading="lazy" referrerpolicy="no-referrer-when-downgrade"></iframe>'
+      + '<div class="row between" style="margin-top:10px;align-items:flex-start"><div class="grow"><b class="row" style="gap:6px;color:' + (ok ? 'var(--success)' : 'var(--danger)') + '">' + ic(ok ? 'check-circle' : 'alert', 'sm') + (ok ? 'Lokasi terkunci' : 'Lokasi kurang akurat') + '</b>'
+      + '<div class="tiny muted">Akurasi ±' + l.acc + ' m' + (ok ? '' : ' (maks ±' + max + ' m). Pindah ke area terbuka / dekat jendela, nyalakan GPS, lalu ambil ulang.') + '</div><div class="tiny muted">' + l.lat.toFixed(6) + ', ' + l.lng.toFixed(6) + '</div></div>'
+      + '<a class="btn btn-soft btn-sm" target="_blank" rel="noopener" href="' + esc(mapLink(l)) + '">' + ic('map', 'xs') + 'Maps</a></div>'
+      + '<button type="button" class="btn ' + (ok ? 'btn-soft' : 'btn-accent') + ' btn-block" style="margin-top:10px" data-getloc>' + ic('locate', 'sm') + 'Ambil Ulang Lokasi</button></div>';
+  }
+  function startGeo(form) {
+    if (Geo.busy) return;
+    Geo.err = '';
+    if (!('geolocation' in navigator)) { Geo.err = 'Browser ini tidak mendukung GPS. Coba buka di Chrome/Safari terbaru.'; renderLoc(form); return; }
+    if (!window.isSecureContext) { Geo.err = 'Lokasi hanya bisa diambil di situs https://'; renderLoc(form); return; }
+    const max = settings().Akurasi_Lokasi_Maks || 100, t0 = Date.now();
+    let best = null;
+    Geo.busy = true; S.loc = null; Store.del('loc'); renderLoc(form);
+    const stop = () => {
+      if (Geo.watch != null) navigator.geolocation.clearWatch(Geo.watch);
+      Geo.watch = null; clearTimeout(Geo.timer); Geo.busy = false;
+      if (best) { S.loc = best; Store.set('loc', best); setFieldErr(form, 'lokasi', ''); validate(form, 'lokasi'); }
+      renderLoc(form);
+    };
+    const opts = { enableHighAccuracy: true, maximumAge: 0, timeout: 25000 };
+    const onPos = p => {
+      if (!Geo.busy) return;
+      const c = { lat: Math.round(p.coords.latitude * 1e6) / 1e6, lng: Math.round(p.coords.longitude * 1e6) / 1e6, acc: Math.max(1, Math.round(p.coords.accuracy)), t: Date.now() };
+      if (!best || c.acc < best.acc) best = c;
+      S.loc = best; renderLoc(form);
+      if (best.acc <= Math.min(20, max) || (best.acc <= max && Date.now() - t0 > 6000)) stop();
+    };
+    const onErr = e => {
+      if (!Geo.busy || best) return;
+      Geo.err = e.code === 1 ? 'Izin lokasi ditolak. Buka pengaturan situs di browser → izinkan Lokasi, lalu coba lagi.' : e.code === 2 ? 'Sinyal lokasi tidak tersedia. Nyalakan GPS/Location di HP.' : 'Waktu mencari lokasi habis. Coba lagi di area terbuka.';
+      stop();
+    };
+    // getCurrentPosition = fix pertama secepatnya; watchPosition = terus memperbaiki akurasi
+    navigator.geolocation.getCurrentPosition(onPos, onErr, opts);
+    Geo.watch = navigator.geolocation.watchPosition(onPos, onErr, opts);
+    Geo.timer = setTimeout(stop, 12000);
+  }
+
   const RULES = {
     nama: v => v.trim().length >= 2 ? '' : 'Nama wajib diisi (minimal 2 huruf).',
     wa: v => /^\d{9,15}$/.test(v) ? '' : (v ? 'Nomor WhatsApp hanya angka, minimal 9 digit.' : 'Nomor WhatsApp wajib diisi.'),
-    alamat: v => S.form.metode !== 'Antar' || v.trim().length >= 5 ? '' : 'Alamat antar wajib diisi.'
+    alamat: v => S.form.metode !== 'Antar' || v.trim().length >= 5 ? '' : 'Alamat & patokan wajib diisi.',
+    lokasi: () => {
+      if (S.form.metode !== 'Antar') return '';
+      const l = locFresh(), max = settings().Akurasi_Lokasi_Maks || 100;
+      return !l ? 'Kirim lokasi GPS untuk pengantaran.' : l.acc > max ? 'Lokasi kurang akurat (±' + l.acc + ' m). Ambil ulang lokasi.' : '';
+    },
+    bayar: v => (settings().Metode_Bayar || ['Tunai']).includes(v) ? '' : 'Pilih metode pembayaran.'
   };
   function setFieldErr(form, n, msg) {
     const f = $('[data-f="' + n + '"]', form); if (!f) return;
-    f.classList.toggle('err', !!msg); $('.f-err', f).textContent = msg || '';
+    f.classList.toggle('err', !!msg); const e = $('.f-err', f); if (e) e.textContent = msg || '';
   }
   function validate(form, only) {
     let first = null;
@@ -500,23 +604,61 @@ const Shop = (() => {
     $('[data-sum]', body).innerHTML = '<div class="sumrow"><span class="muted">Subtotal</span><span>' + rp(T.subtotal) + '</span></div>'
       + (T.promo ? '<div class="sumrow"><span class="muted">Promo ' + esc(T.promo.kode) + '</span>' + (T.promoOk ? '<span class="disc-txt">' + (T.diskon ? '-' + rp(T.diskon) : 'Bonus') + '</span>' : '<span class="tiny" style="color:var(--danger)">' + esc(T.promoMsg) + '</span>') + '</div>' : '')
       + (S.form.metode === 'Antar' ? '<div class="sumrow"><span class="muted">Ongkir</span><span>' + (ongkir ? rp(ongkir) : 'Dikonfirmasi') + '</span></div>' : '')
+      + '<div class="sumrow"><span class="muted">Pembayaran</span><b>' + esc(S.form.bayar || '-') + '</b></div>'
       + '<div class="sumrow total"><b style="font-size:16px">Total Pembayaran</b><b style="color:var(--accent)">' + rp(total) + '</b></div>';
     const cta = setCta('<button class="btn btn-primary btn-lg btn-block" data-send' + (T.bad || !s.Terima_Pesanan ? ' disabled' : '') + '>' + (T.bad ? 'Perbaiki keranjang dulu' : 'Pesan Sekarang • ' + rp(total)) + ic('arrow-right', 'sm') + '</button>');
     $('[data-send]', cta).onclick = () => submitOrder(el);
   }
+
+  /* ----- Pesan WhatsApp ke admin ----- */
+  function waNum(n) { return String(n || '').replace(/\D/g, '').replace(/^0/, '62'); }
+  function waLink(text, admin) { const s = settings(); return 'https://wa.me/' + waNum(admin ? (s.No_WA_Admin || s.No_WA_Toko) : (s.No_WA_Toko || s.No_WA_Admin)) + '?text=' + encodeURIComponent(text); }
+  function orderWaText(o) {
+    const s = settings(), L = [];
+    L.push('Halo ' + (s.Nama_Toko || 'BANANA BESTIE') + ', saya mau pesan 🍌');
+    L.push('');
+    L.push('*No. Pesanan:* #' + o.id);
+    L.push('*Nama:* ' + (o.nama || S.form.nama || ''));
+    L.push('*WhatsApp:* ' + (o.wa || S.form.wa || ''));
+    L.push('');
+    o.items.forEach(i => L.push('• ' + i.qty + 'x ' + i.nama + (i.varian ? ' (' + i.varian + ')' : '') + ' = ' + (i.sub ? rp(i.sub) : 'Gratis')));
+    L.push('');
+    if (o.diskon) L.push('Diskon ' + (o.promo || '') + ': -' + rp(o.diskon));
+    if (o.metode === 'Antar') L.push('Ongkir: ' + (o.ongkir ? rp(o.ongkir) : 'mohon dikonfirmasi'));
+    L.push('*TOTAL: ' + rp(o.total) + '*');
+    L.push('');
+    L.push('*Pengambilan:* ' + o.metode);
+    if (o.metode === 'Antar') {
+      if (o.alamat) L.push('*Alamat:* ' + o.alamat);
+      if (o.maps) L.push('*Lokasi:* ' + o.maps + (o.akurasi ? ' (±' + o.akurasi + ' m)' : ''));
+    }
+    L.push('*Pembayaran:* ' + (o.bayar || '-') + (o.bayar === 'Transfer' || o.bayar === 'QRIS' ? ' (bukti bayar saya kirim di chat ini)' : ''));
+    if (o.catatan) L.push('*Catatan:* ' + o.catatan);
+    L.push('');
+    L.push('Terima kasih! 🙏');
+    return L.join('\n');
+  }
+
   let _sending = false;
   async function submitOrder(el) {
     if (_sending) return;
     const form = $('[data-form]', el);
     const bad = validate(form);
-    if (bad) { const inp = $('[name="' + bad + '"]', form); if (inp) { inp.focus(); inp.closest('.field').scrollIntoView({ behavior: 'smooth', block: 'center' }); } toast('Lengkapi data pemesan dulu ya', 'err'); return; }
+    if (bad) {
+      const f = $('[data-f="' + bad + '"]', form), inp = $('[name="' + bad + '"]', form);
+      if (inp) inp.focus();
+      if (f) f.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      toast(RULES[bad](String(S.form[bad] || '')) || 'Lengkapi data pemesan dulu ya', 'err'); return;
+    }
     const T = cartTotals();
     if (!T.lines.length) { go('cart'); return; }
     if (T.bad) { toast('Ada item yang perlu diperbaiki di keranjang', 'err'); go('cart'); return; }
     const btn = $('[data-send]');
     _sending = true; btnBusy(btn, true, 'Mengirim pesanan…');
+    const antar = S.form.metode === 'Antar', loc = antar ? locFresh() : null;
     const payload = {
-      nama: S.form.nama.trim(), wa: S.form.wa, catatan: (S.form.catatan || '').trim(), metode: S.form.metode, alamat: S.form.metode === 'Antar' ? (S.form.alamat || '').trim() : '',
+      nama: S.form.nama.trim(), wa: S.form.wa, catatan: (S.form.catatan || '').trim(), metode: S.form.metode, alamat: antar ? (S.form.alamat || '').trim() : '',
+      bayar: S.form.bayar, lokasi: loc ? { lat: loc.lat, lng: loc.lng, acc: loc.acc } : null,
       promo: T.promo && T.promoOk ? T.promo.kode : '',
       items: T.lines.map(x => ({ id: x.l.id, qty: x.l.qty, varian: x.l.v, nama: x.item ? x.item.nama : '' }))
     };
@@ -525,14 +667,22 @@ const Shop = (() => {
     if (r.success) {
       const o = r.data.order;
       mergeStok(r.data.stok);
-      S.orders.unshift({ id: o.id, akses: o.akses, ts: o.ts || Date.now(), waktu: o.waktu, status: o.status, total: o.total, subtotal: o.subtotal, diskon: o.diskon, ongkir: o.ongkir, promo: o.promo, metode: o.metode, alamat: o.alamat, estimasi: o.estimasi, items: o.items.map(i => ({ id: i.id, nama: i.nama, varian: i.varian, qty: i.qty, sub: i.sub })) });
+      const saved = { id: o.id, akses: o.akses, ts: o.ts || Date.now(), waktu: o.waktu, status: o.status, total: o.total, subtotal: o.subtotal, diskon: o.diskon, ongkir: o.ongkir, promo: o.promo, metode: o.metode, alamat: o.alamat, estimasi: o.estimasi,
+        nama: o.nama, wa: o.wa, catatan: o.catatan, bayar: o.bayar, statusBayar: o.statusBayar, maps: o.maps, akurasi: o.akurasi, items: o.items.map(i => ({ id: i.id, nama: i.nama, varian: i.varian, qty: i.qty, sub: i.sub })) };
+      S.orders.unshift(saved);
       S.orders = S.orders.slice(0, 30); Store.set('orders', S.orders);
       S.cart = []; S.promo = ''; Store.del('promo'); saveCart(); S.checkoutReq = '';
       go('sukses/' + encodeURIComponent(o.id));
+      if (settings().WA_Otomatis) {
+        saved.waSent = Date.now(); Store.set('orders', S.orders);
+        const url = waLink(orderWaText(saved), true);
+        toast('Membuka WhatsApp admin…', 'info');
+        setTimeout(() => { location.href = url; }, 900);
+      }
       return;
     }
     const code = r.data && r.data.code;
-    if (code === 'VALIDATION' && r.data.fields) { Object.keys(r.data.fields).forEach(n => setFieldErr(form, n, r.data.fields[n])); toast(r.message, 'err'); return; }
+    if (code === 'VALIDATION' && r.data.fields) { Object.keys(r.data.fields).forEach(n => setFieldErr(form, n, r.data.fields[n])); toast(r.message + ' ' + Object.values(r.data.fields)[0], 'err'); return; }
     if (code === 'STOCK') { mergeStok(r.data.stok); S.checkoutReq = ''; toast(r.message, 'err'); updateCheckoutSummary(el); return; }
     if (code === 'PROMO') { toast(r.message, 'err'); S.promo = ''; Store.del('promo'); S.checkoutReq = ''; updateCheckoutSummary(el); return; }
     if (code === 'CART') { toast(r.message, 'err'); S.checkoutReq = ''; loadCatalog(true).then(() => go('cart')); return; }
@@ -559,24 +709,27 @@ const Shop = (() => {
     },
     refreshOrders() { const el = $('.page[data-page="sukses"]'); if (el && !el.hidden) renderSukses(el); }
   });
-  function waLink(text) { const s = settings(); const n = String(s.No_WA_Toko || '').replace(/\D/g, '').replace(/^0/, '62'); return 'https://wa.me/' + n + '?text=' + encodeURIComponent(text); }
   function renderSukses(el) {
     const body = $('[data-body]', el), o = S.orders.find(x => x.id === el.dataset.oid);
     if (!o) { body.innerHTML = '<div class="empty"><div class="em-ic">' + ic('receipt', 'xl') + '</div><h3>Pesanan tidak ditemukan di perangkat ini</h3><a class="btn btn-primary" href="#/">Kembali ke Beranda</a></div>'; setCta(''); return; }
-    const done = o.status === 'Selesai', batal = o.status === 'Batal';
+    const done = o.status === 'Selesai', batal = o.status === 'Batal', lunas = o.statusBayar === 'Lunas';
+    const waUrl = waLink(orderWaText(o), true);
     body.innerHTML = '<div class="ok-hero"><div class="ok-ring"' + (batal ? ' style="background:var(--danger-bg)"' : '') + '><div' + (batal ? ' style="color:var(--danger-fill);background:var(--surface)"' : '') + '>' + ic(batal ? 'x' : 'check-circle') + '</div>' + (batal ? '' : '<span class="party">' + ic('party', 'sm') + '</span>') + '</div>'
       + '<h1>' + (batal ? 'Pesanan Dibatalkan' : done ? 'Pesanan Siap!' : 'Pesanan Berhasil!') + '</h1><p>' + (batal ? 'Hubungi toko via WhatsApp bila ada pertanyaan.' : done ? 'Pesananmu sudah siap, selamat menikmati Bestie! 🍌' : 'Yeay! Pesananmu sudah masuk dapur dan sedang disiapkan dengan penuh cinta.') + '</p>'
       + '<div class="order-no"><span>No. Pesanan:</span><b>#' + esc(o.id) + '</b><button data-copy="' + esc(o.id) + '" aria-label="Salin nomor pesanan">' + ic('copy', 'sm') + '</button></div></div>'
-      + '<div class="card card-p" style="margin-top:22px"><div class="row between" style="margin-bottom:14px"><div class="row">' + ic('receipt', 'sm') + '<b style="font-size:16px">Ringkasan Pesanan</b></div><span class="pill ' + (STATUS_PILL[o.status] || 'n') + '">' + esc(o.status) + '</span></div>'
+      + (!batal ? '<a class="btn btn-wa btn-lg btn-block" style="margin-top:20px" href="' + esc(waUrl) + '" data-wa>' + ic('chat', 'sm') + (o.waSent ? 'Kirim Ulang ke WhatsApp Admin' : 'Kirim Pesanan ke WhatsApp Admin') + '</a>'
+        + '<p class="tiny muted" style="text-align:center;margin-top:6px">' + (o.waSent ? 'Sudah diarahkan ke WhatsApp. Pastikan pesan terkirim ya.' : 'Kirim detail pesanan ke admin untuk konfirmasi cepat.') + '</p>' : '')
+      + (!batal && o.bayar ? '<div class="card card-p" style="margin-top:16px"><div class="row between" style="margin-bottom:12px"><div class="row">' + ic('wallet', 'sm') + '<b style="font-size:16px">Pembayaran · ' + esc(o.bayar) + '</b></div><span class="pill ' + (lunas ? 'gs' : 'ys') + '">' + (lunas ? 'Lunas' : 'Belum Bayar') + '</span></div>' + (lunas ? '<div class="info-box">' + ic('check-circle') + '<span>Pembayaran sudah dikonfirmasi admin. Terima kasih!</span></div>' : payInfoHtml(o.bayar, o.total)) + '</div>' : '')
+      + '<div class="card card-p" style="margin-top:16px"><div class="row between" style="margin-bottom:14px"><div class="row">' + ic('receipt', 'sm') + '<b style="font-size:16px">Ringkasan Pesanan</b></div><span class="pill ' + (STATUS_PILL[o.status] || 'n') + '">' + esc(o.status) + '</span></div>'
       + '<div class="ok-items">' + o.items.map(i => '<div class="it"><span>' + i.qty + 'x ' + esc(i.nama) + (i.varian ? '<small>' + esc(i.varian) + '</small>' : '') + '</span><span>' + (i.sub ? rp(i.sub) : 'Gratis') + '</span></div>').join('') + '</div>'
       + (o.diskon ? '<div class="sumrow" style="margin-top:10px"><span class="muted">Diskon ' + esc(o.promo) + '</span><span class="disc-txt">-' + rp(o.diskon) + '</span></div>' : '')
       + '<div class="sumrow" style="margin-top:8px"><span class="muted">Metode</span><b class="row" style="gap:6px">' + ic(o.metode === 'Antar' ? 'bike' : 'store', 'sm') + esc(o.metode) + '</b></div>'
       + (o.alamat ? '<div class="sumrow"><span class="muted">Alamat</span><span style="text-align:right">' + esc(o.alamat) + '</span></div>' : '')
+      + (o.maps ? '<div class="sumrow"><span class="muted">Lokasi</span><a href="' + esc(o.maps) + '" target="_blank" rel="noopener" class="bold">' + ic('map', 'xs') + ' Lihat peta (±' + o.akurasi + ' m)</a></div>' : '')
       + '<div class="sumrow"><span class="muted">Waktu</span><span>' + esc(o.waktu || '') + '</span></div>'
       + '<div class="sumrow total"><b style="font-size:16px">Total</b><b>' + rp(o.total) + '</b></div></div>'
       + '<div class="stack" style="margin-top:20px"><a class="btn btn-primary btn-lg btn-block" href="#/menu">' + ic('menu', 'sm') + 'Kembali ke Menu</a>'
-      + '<button class="btn btn-ghost btn-lg btn-block" data-copy="' + esc(o.id) + '">' + ic('copy', 'sm') + 'Salin Nomor Pesanan</button>'
-      + '<a class="btn btn-soft btn-block" target="_blank" rel="noopener" href="' + esc(waLink('Halo ' + (settings().Nama_Toko || 'BANANA BESTIE') + ', saya ' + (S.form.nama || '') + '. Mau konfirmasi pesanan #' + o.id + ' (total ' + rp(o.total) + ').')) + '">' + ic('chat', 'sm') + 'Chat Toko via WhatsApp</a></div>'
+      + '<button class="btn btn-ghost btn-lg btn-block" data-copy="' + esc(o.id) + '">' + ic('copy', 'sm') + 'Salin Nomor Pesanan</button></div>'
       + '<p class="muted tiny" style="text-align:center;margin-top:14px">Status pesanan diperbarui otomatis. Simpan nomor pesanan untuk konfirmasi.</p>';
   }
 
@@ -613,7 +766,7 @@ const Shop = (() => {
   function renderOffers(el) {
     const body = $('[data-body]', el);
     let h = '<div class="row between" style="margin-top:20px;align-items:flex-start"><div><h1 style="font-size:26px;font-weight:700;letter-spacing:-.02em">Promo Spesial Bestie</h1><p class="muted" style="margin-top:4px">Klaim voucher favoritmu sebelum kehabisan!</p></div><span class="s-ic" style="width:56px;height:56px;border-radius:50%;background:var(--primary-soft);display:grid;place-items:center;flex:none">' + ic('gift') + '</span></div>'
-      + '<div class="deal-hero" style="margin-top:18px"><div class="grow"><span class="pill y">' + ic('sparkles', 'xs') + 'Bestie Deals</span><h2>Jajan pisang makin hemat hari ini!</h2><p class="muted">Pilih 1 promo untuk pesananmu.</p></div><div class="deal-art"><img src="./icons/logo.svg" alt="" width="84" height="84" style="width:84px;height:84px"></div></div>';
+      + '<div class="deal-hero" style="margin-top:18px"><div class="grow"><span class="pill y">' + ic('sparkles', 'xs') + 'Bestie Deals</span><h2>Jajan pisang makin hemat hari ini!</h2><p class="muted">Pilih 1 promo untuk pesananmu.</p></div><div class="deal-art"><img src="./icons/logo-288.webp" alt="" width="84" height="84" style="width:84px;height:84px"></div></div>';
     if (!S.cat) { body.innerHTML = h + (S.loadErr ? errorHtml(S.loadErr) : '<div class="card sk" style="height:150px;margin-top:16px"></div><div class="card sk" style="height:150px;margin-top:16px"></div>'); return; }
     const T = S.cart.length ? cartTotals() : null;
     const lines = T ? T.lines : [];
@@ -645,17 +798,19 @@ const Shop = (() => {
   });
   function renderProfile(el) {
     const s = settings(), dark = isDark(), act = activeOrders().length;
-    $('[data-body]', el).innerHTML = '<div class="card prof-hero" style="margin-top:16px"><div class="prof-ava"><img src="./icons/logo.svg" alt=""></div><h2>Halo, Bestie!</h2><p class="muted">Pesan cepat tanpa perlu login</p><span class="pill bs" style="margin-top:12px">' + ic('zap', 'xs') + 'Guest Mode Aktif</span></div>'
+    $('[data-body]', el).innerHTML = '<div class="card prof-hero" style="margin-top:16px"><div class="prof-ava"><img src="./icons/logo-288.webp" alt=""></div><h2>Halo, Bestie!</h2><p class="muted">Pesan cepat tanpa perlu login</p><div class="row" style="justify-content:center;gap:8px;margin-top:12px;flex-wrap:wrap"><span class="pill bs">' + ic('zap', 'xs') + 'Guest Mode Aktif</span><span class="pill gs">' + ic('halal', 'xs') + 'Halal</span></div></div>'
       + '<div class="card card-p" style="margin-top:16px"><p class="muted bold" style="margin-bottom:12px">Pengaturan</p>'
       + '<div class="set-row" data-theme-t style="cursor:pointer" role="switch" aria-checked="' + dark + '" tabindex="0"><span class="s-ic">' + ic(dark ? 'moon' : 'sun') + '</span><div class="grow"><b>Mode Gelap (Dark Mode)</b><small>' + (dark ? 'Aktif · Tampilan espresso' : 'Mati · Tampilan hangat') + '</small></div><span class="switch' + (dark ? ' on' : '') + '"></span></div>'
       + '<a class="set-row" href="#/pesanan"><span class="s-ic">' + ic('receipt') + '</span><div class="grow"><b>Pesanan Saya</b><small>' + (S.orders.length ? S.orders.length + ' pesanan' + (act ? ' · ' + act + ' sedang diproses' : '') : 'Belum ada pesanan') + '</small></div>' + ic('chev-right', 'sm') + '</a>'
       + (canInstall() ? '<div class="set-row" data-install style="cursor:pointer"><span class="s-ic">' + ic('download') + '</span><div class="grow"><b>Pasang Aplikasi</b><small>Akses cepat dari layar utama HP</small></div>' + ic('chev-right', 'sm') + '</div>' : '')
       + '</div>'
       + '<div class="card card-p" style="margin-top:16px"><div class="f-sec-h"><span class="s-ic" style="background:var(--primary);color:var(--on-primary)">' + ic('store') + '</span><h2>About ' + esc(s.Nama_Toko || 'BANANA BESTIE') + '</h2></div>'
-      + '<p>' + esc(s.Tentang || '') + '</p>'
+      + '<img class="brand-img" src="./icons/brand-full.jpg" alt="Logo dan kontak ' + esc(s.Nama_Toko || 'BANANA BESTIE') + '" loading="lazy" width="720" height="720">'
+      + '<p style="margin-top:14px">' + esc(s.Tentang || '') + '</p>'
       + '<div class="info-box" style="margin-top:16px">' + ic('clock') + '<div><small class="muted bold">Jam Operasional</small><div class="bold">Buka Setiap Hari: ' + esc((s.Jam_Buka || '09:00').replace(':', '.') + ' - ' + (s.Jam_Tutup || '21:00').replace(':', '.') + ' ' + (s.Zona_Waktu_Label || '')) + '</div></div></div>'
       + (s.Alamat_Toko ? '<div class="info-box" style="margin-top:10px">' + ic('pin') + '<div><small class="muted bold">' + esc(s.Nama_Outlet || 'Outlet') + '</small><div class="bold">' + esc(s.Alamat_Toko) + '</div></div></div>' : '')
-      + '<a class="btn btn-primary btn-lg btn-block" style="margin-top:16px" target="_blank" rel="noopener" href="' + esc(waLink('Halo ' + (s.Nama_Toko || 'BANANA BESTIE') + '!')) + '">' + ic('chat', 'sm') + 'Hubungi Kami via WhatsApp</a></div>'
+      + '<a class="btn btn-wa btn-lg btn-block" style="margin-top:16px" target="_blank" rel="noopener" href="' + esc(waLink('Halo ' + (s.Nama_Toko || 'BANANA BESTIE') + '!')) + '">' + ic('chat', 'sm') + 'Hubungi Kami via WhatsApp</a>'
+      + (s.Instagram ? '<a class="btn btn-ig btn-block" style="margin-top:10px" target="_blank" rel="noopener" href="https://instagram.com/' + encodeURIComponent(s.Instagram) + '">' + ic('instagram', 'sm') + '@' + esc(s.Instagram) + '</a>' : '') + '</div>'
       + '<p class="foot-note">' + esc((s.Nama_Toko || 'BANANA BESTIE') + ' · ' + (s.Tagline || 'Fresh Banana Snacks Every Day')) + '</p>'
       + '<p style="text-align:center;margin-bottom:12px"><a class="muted tiny" href="#/admin">' + ic('lock', 'xs') + ' Masuk Admin</a> <span class="muted tiny">· v' + APP_VER + '</span></p>';
   }

@@ -90,8 +90,8 @@ h1, h2, h3, h4, p { margin: 0; }
 .hdr { position: sticky; top: 0; z-index: 40; background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: saturate(1.4) blur(12px); -webkit-backdrop-filter: saturate(1.4) blur(12px); box-shadow: 0 1px 0 var(--border); }
 .hdr-in { display: flex; align-items: center; gap: 10px; min-height: 64px; padding-top: 6px; padding-bottom: 6px; }
 .brand { display: flex; align-items: center; gap: 10px; min-width: 0; flex: 1; }
-.logo { width: 42px; height: 42px; border-radius: 12px; background: var(--cream-2); display: grid; place-items: center; flex: none; box-shadow: var(--shadow); }
-.logo img { width: 34px; height: 34px; }
+.logo { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; flex: none; box-shadow: 0 2px 8px rgba(59, 42, 26, .18); }
+.logo img { width: 100% !important; height: 100% !important; border-radius: 50%; object-fit: cover; }
 .brand-txt { min-width: 0; }
 .brand-hi { font-size: 13px; color: var(--text-2); line-height: 1.2; }
 .brand-name { font-weight: 700; font-size: 15px; line-height: 1.25; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -193,8 +193,8 @@ main { min-height: 60vh; }
 .banner h3 { font-size: 24px; line-height: 1.2; font-weight: 700; margin: 10px 0 6px; letter-spacing: -.02em; }
 .banner p { font-size: 14px; color: #4A3218; max-width: 30ch; }
 .banner .btn { margin-top: 14px; min-height: 44px; background: #FFC93C; color: #3B2A1A; box-shadow: 0 4px 12px rgba(59, 42, 26, .2); border: 2px solid rgba(255, 255, 255, .55); }
-.banner-art { width: 118px; height: 118px; flex: none; border-radius: 22px; background: rgba(255, 248, 231, .5); display: grid; place-items: center; transform: rotate(4deg); box-shadow: 0 8px 20px rgba(59, 42, 26, .18); position: relative; z-index: 1; }
-.banner-art img { width: 92px; height: 92px; }
+.banner-art { width: 124px; height: 124px; flex: none; border-radius: 50%; display: grid; place-items: center; transform: rotate(-6deg); box-shadow: 0 10px 24px rgba(59, 42, 26, .28); position: relative; z-index: 1; }
+.banner-art img { width: 100%; height: 100%; border-radius: 50%; }
 .banner::after { content: ''; position: absolute; right: -40px; bottom: -60px; width: 220px; height: 220px; border-radius: 50%; background: rgba(255, 255, 255, .15); }
 .dots { display: flex; justify-content: center; gap: 6px; margin-top: 12px; }
 .dots { gap: 0; margin-top: 2px; }
@@ -395,12 +395,13 @@ main { min-height: 60vh; }
 .offer.na { opacity: .6; }
 .deal-hero { display: flex; gap: 12px; align-items: center; padding: 20px 18px; background: var(--surface-2); border-radius: var(--r-lg); }
 .deal-hero h2 { font-size: 19px; font-weight: 600; line-height: 1.35; margin: 10px 0 6px; }
-.deal-art { width: 110px; height: 110px; border-radius: 18px; background: var(--cream-2); display: grid; place-items: center; flex: none; }
+.deal-art { width: 110px; height: 110px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+.deal-art img { width: 100% !important; height: 100% !important; border-radius: 50%; box-shadow: var(--shadow-2); }
 
 /* ---------- Profil ---------- */
 .prof-hero { text-align: center; padding: 26px 18px; }
 .prof-ava { width: 140px; height: 140px; border-radius: 50%; background: var(--primary-soft); display: grid; place-items: center; margin: 0 auto; }
-.prof-ava img { width: 100px; height: 100px; }
+.prof-ava img { width: 132px; height: 132px; border-radius: 50%; box-shadow: var(--shadow-2); }
 .prof-hero h2 { font-size: 24px; font-weight: 700; margin-top: 16px; }
 .set-row { color: inherit; display: flex; align-items: center; gap: 14px; padding: 12px 14px; border-radius: var(--r-md); background: var(--surface-2); min-height: 64px; }
 .set-row + .set-row { margin-top: 10px; }
@@ -439,8 +440,7 @@ code { background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-
   .grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .banner { padding: 30px 34px; min-height: 230px; }
   .banner h3 { font-size: 30px; }
-  .banner-art { width: 160px; height: 160px; }
-  .banner-art img { width: 120px; height: 120px; }
+  .banner-art { width: 168px; height: 168px; }
   .car-track .banner { flex-basis: 100%; }
   .chips { gap: 18px; }
   .dt-wrap { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; align-items: start; }
@@ -457,3 +457,23 @@ code { background: var(--surface-2); padding: 2px 6px; border-radius: 6px; font-
 }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }
 @media print { .hdr, .bnav, .cta-bar, .toasts { display: none !important; } body { background: #fff; } }
+
+/* ---------- v1.1: pembayaran, lokasi, WhatsApp, brand ---------- */
+.pay-opts { display: grid; gap: 10px; }
+.pay-opt { min-height: 84px; border-radius: var(--r-md); background: var(--surface-2); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; font-weight: 600; color: var(--text); border: 2px solid transparent; transition: background .15s, border .15s; }
+.pay-opt.on { background: var(--primary-soft); border-color: var(--primary); }
+.pay-opt .ic { color: #8A5A00; } [data-theme="dark"] .pay-opt .ic { color: var(--primary); }
+[data-f="bayar"].err .pay-opts { box-shadow: 0 0 0 2px var(--danger-fill); border-radius: var(--r-md); }
+[data-f="bayar"].err > .f-err { display: block; }
+.pay-box { margin-top: 14px; padding: 14px 16px; border-radius: var(--r-md); background: var(--surface-2); }
+.pay-box .rek { font-size: 20px; font-weight: 700; letter-spacing: .04em; margin: 2px 0; }
+.pay-box img.qris { width: 100%; max-width: 260px; margin: 0 auto; border-radius: 12px; background: #fff; padding: 8px; }
+.loc-box { padding: 14px; border-radius: var(--r-md); background: var(--surface-2); border: 1.5px solid transparent; }
+.loc-box.ok { border-color: color-mix(in srgb, var(--success-fill) 60%, transparent); }
+.loc-box.bad { border-color: var(--danger-fill); }
+.field.err .loc-box { border-color: var(--danger-fill); background: var(--danger-bg); }
+.loc-map { width: 100%; height: 190px; border: 0; border-radius: 10px; background: var(--surface-3); display: block; }
+.btn-wa { background: #25D366; color: #fff; box-shadow: 0 4px 12px rgba(37, 211, 102, .35); }
+.btn-wa:hover { background: #1EBE5A; }
+.btn-ig { background: linear-gradient(90deg, #F58529, #DD2A7B 55%, #8134AF); color: #fff; }
+.brand-img { width: 100%; border-radius: var(--r-md); margin-top: 4px; }

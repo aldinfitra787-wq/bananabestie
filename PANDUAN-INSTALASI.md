@@ -10,6 +10,49 @@ Aplikasi pesanan online BANANA BESTIE terdiri dari **dua bagian** yang dipasang 
 Urutan pemasangan: **Backend dulu → isi `config.js` → Frontend → (opsional) Login Google admin.**
 Perkiraan waktu: 30–45 menit untuk pertama kali.
 
+> **Sudah memasang versi 1.0?** Langsung ke bagian [Update ke versi 1.1](#update-ke-versi-11) di bawah.
+
+---
+
+## Update ke versi 1.1
+
+Isi versi 1.1: menu **Pengaturan** di panel admin, pesanan langsung dikirim ke **WhatsApp admin**, aksi **Hapus** di semua halaman admin, **logo baru**, pembayaran **Tunai / Transfer / QRIS**, dan **lokasi GPS wajib** untuk pesanan antar.
+
+Data lama (menu, pesanan, admin, promo) **tidak berubah**. Update hanya menambah kolom dan pengaturan baru.
+
+**1. Backend (Apps Script)**
+
+1. Buka proyek Apps Script → berkas `Kode.gs` → hapus semua isinya → tempel `Kode.gs` versi 1.1 → **Simpan**.
+2. Buka `appsscript.json` → ganti `"timeZone": "Asia/Jakarta"` menjadi `"timeZone": "Asia/Jayapura"` (jam WIT, sesuai Manokwari) → **Simpan**.
+3. Jalankan fungsi **`setupAppEnvironment`** sekali. Fungsi ini menambahkan kolom baru di sheet `Pesanan` (`Metode_Bayar`, `Status_Bayar`, `Lokasi`, `Akurasi_M`, `Link_Maps`) dan pengaturan baru di sheet `Pengaturan`. Data lama tidak diubah.
+4. **Deploy → Manage deployments → ✏️ Edit → Version: New version → Deploy.** URL `/exec` tetap sama.
+
+**2. Frontend (GitHub)**
+
+1. Ekstrak `banana-bestie.zip` versi 1.1, lalu salin semua isinya ke folder repo lama dan timpa berkas lama, **kecuali `js/config.js`**. File itu berisi `GAS_URL` Anda, jadi jangan ditimpa.
+   Kalau sempat tertimpa, isi lagi `GAS_URL` seperti di Tahap 3.
+2. Di folder repo:
+
+   ```bash
+   git add .
+   git commit -m "Update BANANA BESTIE v1.1"
+   git push
+   ```
+
+   (`git add .` juga mencatat berkas yang dihapus, misalnya `icons/logo.svg` lama.)
+3. Tunggu 1–2 menit, lalu buka situsnya. Pengunjung lama akan melihat tulisan "Versi baru tersedia — Muat ulang".
+
+**3. Isi Pengaturan (wajib setelah update)**
+
+Buka `#/admin` → menu **Pengaturan**:
+
+- **No. WA Admin** → nomor yang menerima pesanan (misal `081343016067`, otomatis jadi `6281343016067`).
+- **Pembayaran** → isi Nama Bank, Nomor Rekening, Atas Nama; unggah **Gambar QRIS** dari aplikasi merchant. Transfer dan QRIS baru muncul di aplikasi setelah datanya diisi.
+- **Operasional** → periksa Jam Buka/Tutup dan ubah **Label Zona Waktu** menjadi `WIT`. Nilai lama dari versi 1.0 (misal `WIB`, nomor WA contoh `6281234567890`) **tidak berubah otomatis**.
+- Klik **Simpan Pengaturan**. Perubahan langsung berlaku untuk pelanggan.
+
+---
+
 ---
 
 ## Tahap 1 — Pasang backend di Google Apps Script
@@ -118,11 +161,31 @@ Menambah admin lain: tulis emailnya di sheet `Admin` (kolom `Email` dan `Nama`).
 
 Masuk ke `#/admin` (Login Google atau akses darurat), lalu:
 
+- **Pengaturan** → isi profil toko, **No. WA Admin** (penerima pesanan), jam buka, ongkir, batas akurasi GPS, rekening bank & gambar QRIS, email notifikasi. Di halaman ini juga ada **Admin** (tambah/hapus email admin) dan **Promo** (tambah/ubah/hapus).
+
 - **Menu & Stok** → ubah/hapus menu contoh, unggah foto (otomatis dikecilkan dan disimpan di folder Drive), atur varian.
   - Varian dalam satu **grup** dengan centang **Wajib pilih 1** tampil sebagai pilihan tunggal (misal *Level Pedas*).
   - Tanpa centang = topping opsional (boleh pilih beberapa).
-- Sheet **Pengaturan**: nama toko, nomor WhatsApp toko (format `628...`), jam buka/tutup, estimasi menit, ongkir, `Terima_Pesanan` (TRUE/FALSE untuk tutup sementara), `Email_Notifikasi`.
-- Sheet **Promo**: kode, judul, tipe (`PERSEN`, `NOMINAL`, `GRATIS`), nilai, minimal belanja, jam berlaku, syarat menu, menu gratis, `Aktif`, `Banner` (TRUE = tampil di carousel beranda).
+- Semua isian Pengaturan & Promo tersimpan di sheet `Pengaturan` dan `Promo`, jadi tetap bisa diedit langsung di Google Sheets bila perlu.
+
+### Cara kerja pesanan (v1.1)
+
+1. Pelanggan memilih menu → Checkout → mengisi nama & WhatsApp → memilih **Ambil di Tempat** atau **Antar**.
+2. Untuk **Antar**, pelanggan **wajib** menekan **Kirim Lokasi Saya (GPS)**. Lokasi hanya diterima bila akurasinya ≤ batas di Pengaturan (bawaan ±100 m). Peta kecil ditampilkan agar pelanggan bisa memastikan titiknya, dan alamat/patokan tetap wajib diisi. Server juga memeriksa ulang lokasi dan akurasinya.
+3. Pelanggan memilih pembayaran **Tunai / Transfer / QRIS**. Transfer menampilkan nomor rekening (bisa disalin), QRIS menampilkan gambar kode QR.
+4. Setelah **Pesan Sekarang**, pesanan tersimpan di Sheets, lalu pelanggan **langsung diarahkan ke WhatsApp admin** dengan pesan berisi nomor pesanan, daftar item, total, metode bayar, alamat, dan **link Google Maps lokasi**. Fitur ini bisa dimatikan lewat sakelar di Pengaturan → WhatsApp.
+5. Di **Pesanan Masuk**, admin melihat kolom Bayar, menandai **Lunas**, membuka lokasi di Google Maps, dan mengubah status.
+
+### Aksi Hapus di panel admin
+
+| Halaman | Yang bisa dihapus | Catatan |
+|---|---|---|
+| Pesanan | Satu pesanan (ikon 🗑 / tombol di panel detail) atau **banyak sekaligus** (centang → *Hapus n Pesanan*) | Pesanan Baru/Diproses yang dihapus → stok dikembalikan |
+| Menu & Stok | Menu (ikon 🗑 / tombol di panel edit) | Varian ikut terhapus, foto Drive dipindah ke Sampah, riwayat pesanan lama tetap aman |
+| Laporan | Transaksi per baris | Sama dengan hapus pesanan |
+| Pengaturan | Admin, promo, gambar QRIS | Admin tidak bisa menghapus dirinya sendiri; minimal 1 admin |
+
+Semua penghapusan meminta konfirmasi dan bersifat **permanen** (baris dihapus dari Google Sheets). Untuk menyembunyikan menu sementara, pakai sakelar **Status**, bukan hapus.
 
 Edit langsung di Google Sheets ikut terbaca otomatis: stok dalam ±1 menit, menu/promo/pengaturan dalam ±5 menit. Mau segera? Klik **Sinkron** di halaman Menu & Stok, atau jalankan `segarkanCache`.
 
@@ -193,3 +256,8 @@ Di HP, buka console (atau DevTools laptop) lalu ketik `Perf.table()` untuk melih
 | Email notifikasi tidak masuk | `Email_Notifikasi` FALSE / kuota habis | Cek sheet Pengaturan; jalankan `tesEmailNotifikasi` dan `cekPerforma` |
 | Tampilan masih versi lama | Cache browser / service worker | Ctrl+Shift+R; naikkan `?v=` dan `VERSION` di `sw.js` |
 | Stok di aplikasi beda dengan Sheets | Edit langsung di Sheets | Tunggu ±1 menit atau klik **Sinkron** |
+| Pelanggan: "Izin lokasi ditolak" | Browser memblokir lokasi | Ketuk ikon gembok di bilah alamat → Izin → Lokasi: Izinkan, lalu ambil ulang |
+| Pelanggan: "Lokasi kurang akurat" | GPS mati / di dalam gedung | Nyalakan GPS (mode akurasi tinggi), dekat jendela/area terbuka, tunggu beberapa detik lalu ambil ulang. Batas bisa dilonggarkan di Pengaturan |
+| Transfer/QRIS tidak muncul di checkout | Rekening/QRIS belum diisi atau sakelar mati | Isi di Pengaturan → Pembayaran → Simpan |
+| WhatsApp tidak terbuka otomatis | WhatsApp belum terpasang / diblokir browser | Pelanggan bisa menekan tombol hijau **Kirim Pesanan ke WhatsApp Admin** di halaman konfirmasi |
+| "Kolom Status_Bayar belum ada" | Belum menjalankan setup setelah update | Jalankan `setupAppEnvironment` sekali |

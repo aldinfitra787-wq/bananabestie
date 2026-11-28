@@ -5,7 +5,7 @@
    ========================================================================== */
 'use strict';
 
-const APP_VER = '1.0.0';
+const APP_VER = '1.1.0';
 const LS = 'bb:v1:';
 const GAS_URL = (window.APP_CONFIG && window.APP_CONFIG.GAS_URL) || '';
 const API_READY = /^https?:\/\/.+\/exec(\?.*)?$/.test(GAS_URL) && !/GANTI_DENGAN/.test(GAS_URL);
@@ -253,14 +253,14 @@ function renderHeader(def, param) {
   if (conf === 'main') {
     const s = (window.Shop && Shop.settings()) || {};
     h.innerHTML = '<div class="wrap hdr-in">'
-      + '<a class="brand" href="#/" aria-label="Beranda"><span class="logo"><img src="./icons/logo.svg" alt="" width="34" height="34"></span><span class="brand-txt"><div class="brand-hi">Hi, Bestie!</div><div class="brand-name">' + esc((s.Nama_Toko || 'BANANA BESTIE') + ' · ' + (def.title || 'Home')) + '</div></span></a>'
+      + '<a class="brand" href="#/" aria-label="Beranda"><span class="logo"><img src="./icons/logo-128.png" alt="" width="34" height="34"></span><span class="brand-txt"><div class="brand-hi">Hi, Bestie!</div><div class="brand-name">' + esc((s.Nama_Toko || 'BANANA BESTIE') + ' · ' + (def.title || 'Home')) + '</div></span></a>'
       + '<nav class="topnav" aria-label="Navigasi"><a href="#/" data-tab="home">' + ic('home', 'sm') + 'Home</a><a href="#/menu" data-tab="menu">' + ic('menu', 'sm') + 'Menu</a><a href="#/offers" data-tab="offers">' + ic('tag', 'sm') + 'Offers</a><a href="#/profile" data-tab="profile">' + ic('user', 'sm') + 'Profile</a></nav>'
       + '<div class="hdr-act"><a class="icon-btn" href="#/pesanan" aria-label="Pesanan saya">' + ic('bell') + '<span class="count y" data-bell-count></span></a>'
       + '<a class="icon-btn" href="#/cart" aria-label="Keranjang">' + ic('cart') + '<span class="count b" data-cart-count></span></a>'
       + '<a class="avatar-btn" href="#/profile" aria-label="Profil">' + ic('user') + '</a></div></div>';
   } else {
     h.innerHTML = '<div class="wrap hdr-in"><button class="icon-btn back-btn" aria-label="Kembali" data-back>' + ic('arrow-left') + '</button>'
-      + '<span class="logo" style="width:38px;height:38px"><img src="./icons/logo.svg" alt="" width="30" height="30" style="width:30px;height:30px"></span>'
+      + '<span class="logo" style="width:38px;height:38px"><img src="./icons/logo-128.png" alt="" width="30" height="30" style="width:30px;height:30px"></span>'
       + '<div class="hdr-title grow">' + esc(conf.title) + '</div>'
       + '<a class="avatar-btn" href="#/profile" aria-label="Profil">' + ic('user') + '</a></div>';
     h.querySelector('[data-back]').onclick = () => back(conf.back);
@@ -297,7 +297,7 @@ document.addEventListener('DOMContentLoaded', () => {
   bootIcons(); syncOnline();
   if (!API_READY && !/^#\/admin/.test(location.hash)) {
     $('#app').innerHTML = '<div class="wrap"><div class="card card-p cfg-warn stack"><div class="empty" style="padding:10px 0"><div class="em-ic">' + ic('settings', 'xl') + '</div><h3>Satu langkah lagi!</h3><p>Isi <code>GAS_URL</code> di berkas <code>js/config.js</code> dengan URL Web App Apps Script (berakhiran <code>/exec</code>), lalu push ulang ke GitHub.</p></div></div></div>';
-    $('#hdr').innerHTML = '<div class="wrap hdr-in"><span class="logo"><img src="./icons/logo.svg" alt="" width="34" height="34"></span><div class="hdr-title">BANANA BESTIE</div></div>';
+    $('#hdr').innerHTML = '<div class="wrap hdr-in"><span class="logo"><img src="./icons/logo-128.png" alt="" width="34" height="34"></span><div class="hdr-title">BANANA BESTIE</div></div>';
     return;
   }
   addEventListener('hashchange', route);
