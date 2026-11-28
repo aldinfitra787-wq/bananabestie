@@ -6,14 +6,14 @@
    - Permintaan ke Google Apps Script TIDAK PERNAH di-cache (data selalu dari server/SWR app)
    Naikkan VERSION setiap rilis agar cache lama dibersihkan.
    ========================================================================== */
-const VERSION = 'bb-1.2.0';
+const VERSION = 'bb-1.3.0';
 const SHELL = 'shell-' + VERSION, IMG = 'img-v1', FONT = 'font-v1';
 const ASSETS = [
   './', './index.html', './manifest.json',
-  './css/app.css?v=1.2.0', './js/config.js?v=1.2.0', './js/icons.js?v=1.2.0', './js/core.js?v=1.2.0', './js/shop.js?v=1.2.0',
+  './css/app.css?v=1.3.0', './js/config.js?v=1.3.0', './js/icons.js?v=1.3.0', './js/core.js?v=1.3.0', './js/shop.js?v=1.3.0',
   './icons/logo-128.png', './icons/logo-288.webp', './icons/brand-full.jpg', './icons/icon-192.png', './icons/favicon-64.png'
 ];
-const LAZY = ['./css/admin.css?v=1.2.0', './js/admin.js?v=1.2.0', './js/xlsx.js?v=1.2.0'];
+const LAZY = ['./css/admin.css?v=1.3.0', './js/admin.js?v=1.3.0', './js/xlsx.js?v=1.3.0'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(ASSETS)).then(() => caches.open(SHELL)).then(c => Promise.all(LAZY.map(u => c.add(u).catch(() => { })))));

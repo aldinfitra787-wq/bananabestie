@@ -5,7 +5,7 @@
    ========================================================================== */
 'use strict';
 
-const APP_VER = '1.2.0';
+const APP_VER = '1.3.0';
 const LS = 'bb:v1:';
 const GAS_URL = (window.APP_CONFIG && window.APP_CONFIG.GAS_URL) || '';
 const API_READY = /^https?:\/\/.+\/exec(\?.*)?$/.test(GAS_URL) && !/GANTI_DENGAN/.test(GAS_URL);

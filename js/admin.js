@@ -1,6 +1,6 @@
 /* ==========================================================================
    BANANA BESTIE — admin.js (dimuat lazy saat membuka #/admin)
-   Login username & sandi / Google · Pesanan · Menu & Stok · Laporan · Pengaturan
+   Login username & sandi / Google · Pesanan · Menu · Laporan · Pengaturan
    Pola: login mengembalikan bootstrap, SWR per user, optimistic UI + rollback,
    polling adaptif sadar-visibilitas (adminPulse tanpa baca Sheets).
    ========================================================================== */
@@ -127,7 +127,7 @@ window.Admin = (() => {
     const me = A.sess.me || {};
     $('#app').innerHTML = '<div class="adm" data-adm>'
       + '<aside class="adm-side" aria-label="Menu admin"><div class="adm-brand"><span class="logo"><img src="./icons/logo-128.png" alt="" width="36" height="36" style="width:36px;height:36px"></span><div><b>BANANA BESTIE</b><small>Admin Area</small></div></div>'
-      + '<nav class="adm-nav"><a href="#/admin/pesanan" data-v="pesanan">' + ic('clipboard') + 'Pesanan<span class="count y" data-baru></span></a><a href="#/admin/menu" data-v="menu">' + ic('menu') + 'Menu &amp; Stok</a><a href="#/admin/laporan" data-v="laporan">' + ic('chart') + 'Laporan</a><a href="#/admin/pengaturan" data-v="pengaturan">' + ic('settings') + 'Pengaturan</a>'
+      + '<nav class="adm-nav"><a href="#/admin/pesanan" data-v="pesanan">' + ic('clipboard') + 'Pesanan<span class="count y" data-baru></span></a><a href="#/admin/menu" data-v="menu">' + ic('menu') + 'Menu</a><a href="#/admin/laporan" data-v="laporan">' + ic('chart') + 'Laporan</a><a href="#/admin/pengaturan" data-v="pengaturan">' + ic('settings') + 'Pengaturan</a>'
       + '<a href="#/" style="margin-top:8px">' + ic('store') + 'Lihat Toko</a></nav><div class="sp"></div>'
       + '<div class="adm-user"><span class="ava">' + (me.foto ? '<img src="' + esc(me.foto) + '" alt="" referrerpolicy="no-referrer">' : esc(initials(me.nama || me.email))) + '</span><div style="min-width:0"><b class="ell">' + esc(me.nama || 'Admin') + '</b><small class="ell" style="display:block">' + esc(me.darurat ? 'Akses darurat' : me.email) + '</small></div></div>'
       + '<button class="out" data-theme-t>' + ic(isDark() ? 'sun' : 'moon') + (isDark() ? 'Mode Terang' : 'Mode Gelap') + '</button>'
@@ -319,13 +319,12 @@ window.Admin = (() => {
         + '<button class="btn btn-sm ' + (lunas ? 'btn-soft' : 'btn-primary') + '" data-paid="' + (lunas ? '0' : '1') + '" data-id="' + esc(o.id) + '">' + (lunas ? 'Batalkan Lunas' : ic('check', 'xs') + 'Tandai Lunas') + '</button></div>' : '')
       + '<p class="muted bold tiny" style="margin:16px 0 8px">Ubah status</p><div class="st-btns">'
       + STATUS.map(s => '<button class="btn ' + (s === 'Batal' ? 'btn-danger' : s === 'Selesai' ? 'btn-primary' : 'btn-soft') + (o.status === s ? ' cur' : '') + '" data-setst="' + s + '" data-id="' + esc(o.id) + '"' + (o.status === s ? ' disabled' : '') + '>' + s + '</button>').join('') + '</div>'
-      + '<p class="muted tiny" style="margin-top:8px">Batal mengembalikan stok otomatis.</p>'
       + '<a class="btn btn-wa btn-block" style="margin-top:14px" target="_blank" rel="noopener" href="' + esc(waHref(o.wa, 'Halo ' + o.nama + ', pesanan #' + o.id + ' di BANANA BESTIE ' + (o.status === 'Selesai' ? 'sudah siap! 🍌' : o.status === 'Diproses' ? 'sedang kami siapkan ya.' : 'sudah kami terima.') + ' Total ' + rp(o.total) + (o.bayar && !lunas ? ' (' + o.bayar + ')' : '') + '.')) + '">' + ic('chat', 'sm') + 'Kirim WhatsApp ke Pelanggan</a>'
       + '<button class="btn btn-danger btn-block" style="margin-top:10px" data-odel="' + esc(o.id) + '">' + ic('trash', 'sm') + 'Hapus Pesanan</button>';
   }
   async function setStatus(id, status) {
     const o = A.orders.list.find(x => x.id === id); if (!o || o.status === status) return;
-    if (status === 'Batal' && !confirm('Batalkan pesanan #' + id + '? Stok akan dikembalikan.')) return;
+    if (status === 'Batal' && !confirm('Batalkan pesanan #' + id + '?')) return;
     const prev = o.status, k = A.orders.kpi;
     const adj = (s, d) => { if (s === 'Baru') k.baru += d; if (s === 'Diproses') k.diproses += d; };
     o.status = status; adj(prev, -1); adj(status, 1); updateBadges(); renderPesanan();       // instan
@@ -335,10 +334,8 @@ window.Admin = (() => {
       o.status = prev; adj(status, -1); adj(prev, 1); updateBadges(); renderPesanan(); toast(r.message || 'Gagal mengubah status', 'err'); return;
     }
     toast('#' + id + ' → ' + status, 'ok');
-    applyStok(r.data.stok);
     markStale();
   }
-  function applyStok(st) { if (st && A.menu) { A.menu.items.forEach(m => { if (st[m.id] != null) m.stok = st[m.id]; }); cacheSet(uk('menu'), A.menu); renderMenu(); } }
   function markStale() { A.orders.ver = 'stale-' + Date.now(); cacheSet(uk('orders'), A.orders); Activity.last = Date.now() - 10000; Store.del('c:' + uk('rep:' + A.rep.date)); }
   async function setPaid(id, lunas) {
     const o = A.orders.list.find(x => x.id === id); if (!o) return;
@@ -358,28 +355,26 @@ window.Admin = (() => {
     ids = ids.filter(Boolean); if (!ids.length) return false;
     A.delBusy = A.delBusy || new Set();
     if (ids.some(i => A.delBusy.has(i))) return false;          // cegah klik ganda
-    const aktif = A.orders ? A.orders.list.filter(o => ids.includes(o.id) && (o.status === 'Baru' || o.status === 'Diproses')).length : 0;
-    if (!confirm('Hapus ' + (ids.length === 1 ? 'pesanan #' + ids[0] : ids.length + ' pesanan') + ' secara permanen dari Google Sheets?' + (aktif ? '\n\nStok dari ' + aktif + ' pesanan yang masih Baru/Diproses akan dikembalikan.' : '') + '\n\nTindakan ini tidak bisa dibatalkan.')) return false;
+    if (!confirm('Hapus ' + (ids.length === 1 ? 'pesanan #' + ids[0] : ids.length + ' pesanan') + ' secara permanen dari Google Sheets?\n\nTindakan ini tidak bisa dibatalkan.')) return false;
     const backup = A.orders ? A.orders.list.slice() : null;
     ids.forEach(i => A.delBusy.add(i));
     if (A.orders) { A.orders.list = A.orders.list.filter(o => !ids.includes(o.id)); ids.forEach(i => A.ochk.delete(i)); if (ids.includes(A.sel)) A.sel = ''; updateBadges(); renderPesanan(); }
     const r = await api('deleteOrders', { ids }, { timeout: 90000 });
     ids.forEach(i => A.delBusy.delete(i));
     if (!r.success) { if (backup) { A.orders.list = backup; updateBadges(); renderPesanan(); } toast(r.message, 'err'); return false; }
-    toast(r.data.deleted ? r.data.deleted + ' pesanan dihapus' + (r.data.stok ? ' · stok dikembalikan' : '') : 'Pesanan sudah terhapus sebelumnya — daftar diperbarui', r.data.deleted ? 'ok' : 'info');
-    applyStok(r.data.stok);
+    toast(r.data.deleted ? r.data.deleted + ' pesanan dihapus' : 'Pesanan sudah terhapus sebelumnya — daftar diperbarui', r.data.deleted ? 'ok' : 'info');
     dropOrders(ids);
     return true;
   }
 
-  /* ======================= MENU & STOK ======================= */
+  /* ======================= KELOLA MENU ======================= */
   function mountMenu(el) {
-    el.innerHTML = '<div class="v-head"><div><div class="eyebrow" style="color:var(--text-2)">Banana Bestie / Inventaris</div><h1>Kelola Menu &amp; Stok</h1></div><div class="v-tools" data-mkpi></div></div>'
+    el.innerHTML = '<div class="v-head"><div><div class="eyebrow" style="color:var(--text-2)">Banana Bestie / Menu</div><h1>Kelola Menu</h1></div><div class="v-tools" data-mkpi></div></div>'
       + '<div class="v-tools" style="margin-bottom:18px"><label class="search" style="flex:1">' + ic('search', 'sm') + '<input type="search" placeholder="Cari nama menu..." data-mq aria-label="Cari menu"></label>'
       + '<span class="inp" style="background:var(--surface);box-shadow:var(--shadow);border-radius:999px;min-height:48px"><select data-mkat aria-label="Kategori" style="padding:10px 4px"></select></span>'
       + '<button class="btn btn-white" data-msync title="Baca ulang dari Google Sheets">' + ic('refresh', 'sm') + '<span>Sinkron</span></button>'
       + '<button class="btn btn-primary" data-madd>' + ic('plus', 'sm') + 'Tambah Menu</button></div>'
-      + '<div class="split" data-msplit><div class="tcard"><div class="tbl-wrap"><table class="tbl cards mtbl"><thead><tr><th>Foto</th><th>Nama Menu</th><th>Kategori</th><th>Harga Dasar</th><th>Stok</th><th>Status</th><th></th></tr></thead><tbody data-mrows></tbody></table></div></div><aside class="panel" data-mpanel hidden></aside></div>';
+      + '<div class="split" data-msplit><div class="tcard"><div class="tbl-wrap"><table class="tbl cards mtbl"><thead><tr><th>Foto</th><th>Nama Menu</th><th>Kategori</th><th>Harga Dasar</th><th>Status</th><th></th></tr></thead><tbody data-mrows></tbody></table></div></div><aside class="panel" data-mpanel hidden></aside></div>';
     $('[data-mq]', el).addEventListener('input', debounce(e => { A.mf.q = e.target.value.trim().toLowerCase(); renderMenu(); }, 200));
     $('[data-mkat]', el).onchange = e => { A.mf.kat = e.target.value; renderMenu(); };
     $('[data-madd]', el).onclick = () => openEditor(null);
@@ -397,9 +392,9 @@ window.Admin = (() => {
   function renderMenu() {
     const el = $('[data-view="menu"]'); if (!el || !$('[data-mrows]', el)) return;
     if (!A.menu) { $('[data-mrows]', el).innerHTML = '<tr><td colspan="6"><div class="t-empty"><span class="spin" style="display:inline-block"></span><p>Memuat menu…</p></div></td></tr>'; return; }
-    const items = A.menu.items, low = items.filter(m => m.aktif && m.stok <= 5).length;
+    const items = A.menu.items, aktifN = items.filter(m => m.aktif).length;
     $('[data-mkpi]', el).innerHTML = '<div class="kpi" style="padding:12px 16px"><span class="k-ic o" style="width:44px;height:44px;border-radius:50%;margin:0">' + ic('menu', 'sm') + '</span><div><div class="k-t">Total Menu</div><b style="font-size:18px">' + items.length + ' Item</b></div></div>'
-      + '<div class="kpi" style="padding:12px 16px"><span class="k-ic r" style="width:44px;height:44px;border-radius:50%;margin:0">' + ic('alert', 'sm') + '</span><div><div class="k-t">Stok Menipis</div><b style="font-size:18px;color:var(--danger)">' + low + ' Item</b></div></div>';
+      + '<div class="kpi" style="padding:12px 16px"><span class="k-ic g" style="width:44px;height:44px;border-radius:50%;margin:0">' + ic('check-circle', 'sm') + '</span><div><div class="k-t">Tampil di Katalog</div><b style="font-size:18px;color:var(--success)">' + aktifN + ' Item</b></div></div>';
     const sel = $('[data-mkat]', el), kats = A.menu.kategori;
     if (sel.dataset.sig !== kats.join('|')) { sel.dataset.sig = kats.join('|'); sel.innerHTML = '<option value="">Semua Kategori</option>' + kats.map(k => '<option>' + esc(k) + '</option>').join(''); sel.value = A.mf.kat; }
     const q = A.mf.q;
@@ -409,10 +404,9 @@ window.Admin = (() => {
       + '<td data-c="full"><div class="row"><div class="thumb-s" style="display:none" data-mobile-thumb></div><div><b>' + esc(m.nama) + '</b><div class="muted tiny">' + esc(m.id) + ' · ' + (m.varian.length ? m.varian.length + ' varian' : 'tanpa varian') + '</div></div></div></td>'
       + '<td><span class="pill bs">' + esc(m.kat) + '</span></td>'
       + '<td class="bold" style="white-space:nowrap">' + rp(m.harga) + '</td>'
-      + '<td>' + (m.stok <= 0 ? '<span class="stok-warn">' + ic('alert', 'xs') + '0 · Habis</span>' : m.stok <= 5 ? '<span class="stok-warn">' + ic('alert', 'xs') + m.stok + ' tersisa</span>' : '<b>' + m.stok + '</b>') + '</td>'
       + '<td><button class="tgl' + (m.aktif ? ' on' : '') + '" data-tgl="' + esc(m.id) + '" role="switch" aria-checked="' + m.aktif + '" aria-label="' + (m.aktif ? 'Nonaktifkan ' : 'Aktifkan ') + esc(m.nama) + '"></button></td>'
       + '<td class="num"><button class="icon-btn del-btn" data-mdel="' + esc(m.id) + '" aria-label="Hapus ' + esc(m.nama) + '" title="Hapus menu">' + ic('trash', 'sm') + '</button></td></tr>').join('')
-      : '<tr><td colspan="7"><div class="t-empty">' + ic('search', 'xl') + '<p>Menu tidak ditemukan.</p></div></td></tr>';
+      : '<tr><td colspan="6"><div class="t-empty">' + ic('search', 'xl') + '<p>Menu tidak ditemukan.</p></div></td></tr>';
   }
   async function toggleMenu(id) {
     const m = A.menu.items.find(x => x.id === id); if (!m) return;
@@ -440,7 +434,7 @@ window.Admin = (() => {
   }
   function openEditor(id) {
     const m = id ? A.menu.items.find(x => x.id === id) : null;
-    A.edit = m ? JSON.parse(JSON.stringify(m)) : { id: '', nama: '', kat: A.menu.kategori[0] || '', harga: '', stok: '', aktif: true, desk: '', fotoUrl: '', foto: '', varian: [] };
+    A.edit = m ? JSON.parse(JSON.stringify(m)) : { id: '', nama: '', kat: A.menu.kategori[0] || '', harga: '', aktif: true, desk: '', fotoUrl: '', foto: '', varian: [] };
     renderEditor(); renderMenu();
   }
   function renderEditor() {
@@ -453,8 +447,7 @@ window.Admin = (() => {
       + '<form data-eform novalidate>'
       + '<label class="field" data-f="nama"><span class="lbl"><span>Nama Menu<span class="req">*</span></span></span><span class="inp"><input name="nama" value="' + esc(E.nama) + '" maxlength="80" required></span><span class="f-err"></span></label>'
       + '<label class="field" data-f="kat"><span class="lbl"><span>Kategori<span class="req">*</span></span></span><span class="inp"><input name="kat" list="katlist" value="' + esc(E.kat) + '" maxlength="40"><datalist id="katlist">' + A.menu.kategori.map(k => '<option value="' + esc(k) + '">').join('') + '</datalist>' + ic('chev-down', 'sm') + '</span><span class="f-err"></span></label>'
-      + '<div class="f2" style="margin-top:14px"><label class="field" data-f="harga"><span class="lbl"><span>Harga Dasar (Rp)<span class="req">*</span></span></span><span class="inp"><input name="harga" inputmode="numeric" value="' + esc(E.harga) + '"></span><span class="f-err"></span></label>'
-      + '<label class="field" data-f="stok"><span class="lbl"><span>Stok<span class="req">*</span></span></span><span class="inp"><input name="stok" inputmode="numeric" value="' + esc(E.stok) + '"></span><span class="f-err"></span></label></div>'
+      + '<label class="field" data-f="harga" style="margin-top:14px"><span class="lbl"><span>Harga Dasar (Rp)<span class="req">*</span></span></span><span class="inp"><input name="harga" inputmode="numeric" value="' + esc(E.harga) + '"></span><span class="f-err"></span></label>'
       + '<label class="field" style="margin-top:14px"><span class="lbl"><span>Deskripsi</span><span class="opt-t">Opsional</span></span><span class="inp"><textarea name="desk" rows="2" maxlength="300">' + esc(E.desk) + '</textarea></span></label>'
       + '<div class="field" style="margin-top:14px"><span class="lbl">Foto Menu</span><label class="drop" data-drop>' + (E.foto ? '<img class="prev" src="https://drive.google.com/thumbnail?id=' + esc(E.foto) + '&sz=w600" alt="" referrerpolicy="no-referrer">' : '<span class="d-ic">' + ic('upload') + '</span>')
       + '<b data-dtxt>' + (E.foto ? 'Ganti foto' : 'Seret &amp; lepas foto di sini') + '</b><div class="muted tiny">atau klik untuk memilih file (PNG, JPG maks. 2MB) — otomatis dikecilkan</div><input type="file" accept="image/png,image/jpeg,image/webp" data-file></label>'
@@ -470,7 +463,7 @@ window.Admin = (() => {
       const n = e.target.name;
       if (n && n in E) E[n] = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
       if (n === 'aktif') E.aktif = e.target.checked;
-      if (n === 'harga' || n === 'stok') e.target.value = e.target.value.replace(/\D/g, '');
+      if (n === 'harga') e.target.value = e.target.value.replace(/\D/g, '');
       const vi = e.target.closest('[data-vi]');
       if (vi) { const v = E.varian[+vi.dataset.vi], k = e.target.dataset.k; v[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.value; }
       if (n === 'fotoUrl') { const mm = e.target.value.match(/\/d\/([\w-]{20,})|[?&]id=([\w-]{20,})/); E.foto = mm ? (mm[1] || mm[2]) : ''; }
@@ -530,11 +523,10 @@ window.Admin = (() => {
     if (String(E.nama).trim().length < 2) errs.nama = 'Nama menu wajib diisi.';
     if (!String(E.kat).trim()) errs.kat = 'Kategori wajib diisi.';
     if (E.harga === '' || isNaN(+E.harga)) errs.harga = 'Isi harga (angka).';
-    if (E.stok === '' || isNaN(+E.stok)) errs.stok = 'Isi stok (angka).';
     $$('.field[data-f]', form).forEach(f => { const m = errs[f.dataset.f]; f.classList.toggle('err', !!m); $('.f-err', f).textContent = m || ''; });
     if (Object.keys(errs).length) { toast('Periksa isian yang ditandai', 'err'); return; }
     const btn = $('[data-esave]', panel); btnBusy(btn, true, 'Menyimpan…');
-    const r = await api('saveMenu', { menu: { id: E.id, nama: E.nama, kat: E.kat, harga: +E.harga, stok: +E.stok, aktif: E.aktif, desk: E.desk, fotoUrl: E.fotoUrl }, varian: E.varian.filter(v => String(v.nama).trim()).map(v => ({ id: v.id, nama: v.nama, harga: +v.harga || 0, grup: v.grup, wajib: !!v.wajib })) });
+    const r = await api('saveMenu', { menu: { id: E.id, nama: E.nama, kat: E.kat, harga: +E.harga, aktif: E.aktif, desk: E.desk, fotoUrl: E.fotoUrl }, varian: E.varian.filter(v => String(v.nama).trim()).map(v => ({ id: v.id, nama: v.nama, harga: +v.harga || 0, grup: v.grup, wajib: !!v.wajib })) });
     btnBusy(btn, false);
     if (!r.success && r.data && r.data.code === 'NOT_FOUND') { A.menu = r.data.menu; cacheSet(uk('menu'), A.menu); A.edit = null; renderEditor(); renderMenu(); toast(r.message, 'info'); return; }
     if (!r.success) { if (r.data && r.data.fields) Object.keys(r.data.fields).forEach(k => { const f = $('[data-f="' + k + '"]', form); if (f) { f.classList.add('err'); $('.f-err', f).textContent = r.data.fields[k]; } }); toast(r.message, 'err'); return; }

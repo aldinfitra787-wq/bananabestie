@@ -10,11 +10,32 @@ Aplikasi pesanan online BANANA BESTIE terdiri dari **dua bagian** yang dipasang 
 Urutan pemasangan: **Backend dulu → isi `config.js` → Frontend → (opsional) Login Google admin.**
 Perkiraan waktu: 30–45 menit untuk pertama kali.
 
-> **Sudah memasang versi sebelumnya?** Langsung ke bagian [Update ke versi 1.2](#update-ke-versi-12) di bawah.
+> **Sudah memasang versi sebelumnya?** Langsung ke bagian [Update ke versi 1.3](#update-ke-versi-13) di bawah.
+
+---
+
+## Update ke versi 1.3
+
+**Fitur stok dihapus total.** Semua menu dianggap selalu tersedia:
+
+- Form dan tabel **Kelola Menu** tidak lagi punya kolom Stok. Menu baru langsung tampil tanpa perlu mengisi jumlah.
+- Label **Habis / Sisa n**, KPI *Stok Menipis*, filter *Hanya yang tersedia*, dan pengecekan stok saat pelanggan memesan sudah dihapus.
+- Batal atau hapus pesanan tidak lagi mengubah stok.
+- Untuk menyembunyikan menu yang sedang tidak dijual, matikan **sakelar Status** di tabel menu. Menu langsung hilang dari katalog pelanggan dan bisa diaktifkan lagi kapan saja.
+
+**Langkah update:**
+
+1. **Backend:** tempel `Kode.gs` v1.3 → Simpan → **Deploy → Manage deployments → ✏️ Edit → New version → Deploy.** Tidak perlu menjalankan setup lagi.
+2. **Frontend:** salin isi `banana-bestie.zip` v1.3 ke folder repo dan timpa semua berkas **kecuali `js/config.js`**, lalu `git add .` → `git commit -m "Update v1.3"` → `git push`.
+
+Kolom `Stok` lama di sheet `Menu` tidak dipakai lagi dan boleh dihapus manual. Bila dibiarkan pun tidak berpengaruh.
+
 
 ---
 
 ## Update ke versi 1.2
+
+> Bila memperbarui dari 1.0/1.1 langsung ke 1.3, ikuti langkah 1.2 ini (termasuk menjalankan `setupAppEnvironment`), lalu cukup gunakan berkas versi 1.3.
 
 Perubahan di versi 1.2:
 
@@ -205,7 +226,7 @@ Masuk ke `#/admin` (Login Google atau akses darurat), lalu:
 
 - **Pengaturan** → **Akun Saya** (username & sandi), profil toko & banner, **No. WA Admin** (penerima pesanan), jam buka, ongkir, batas akurasi GPS, rekening bank & gambar QRIS, email notifikasi, serta **Admin** (tambah/atur/hapus admin).
 
-- **Menu & Stok** → ubah/hapus menu contoh, unggah foto (otomatis dikecilkan dan disimpan di folder Drive), atur varian.
+- **Menu** → ubah/hapus menu contoh, unggah foto (otomatis dikecilkan dan disimpan di folder Drive), atur varian.
   - Varian dalam satu **grup** dengan centang **Wajib pilih 1** tampil sebagai pilihan tunggal (misal *Level Pedas*).
   - Tanpa centang = topping opsional (boleh pilih beberapa).
 - Semua isian Pengaturan tersimpan di sheet `Pengaturan`, jadi tetap bisa diedit langsung di Google Sheets bila perlu.
@@ -222,14 +243,14 @@ Masuk ke `#/admin` (Login Google atau akses darurat), lalu:
 
 | Halaman | Yang bisa dihapus | Catatan |
 |---|---|---|
-| Pesanan | Satu pesanan (ikon 🗑 / tombol di panel detail) atau **banyak sekaligus** (centang → *Hapus n Pesanan*) | Pesanan Baru/Diproses yang dihapus → stok dikembalikan |
-| Menu & Stok | Menu (ikon 🗑 / tombol di panel edit) | Varian ikut terhapus, foto Drive dipindah ke Sampah, riwayat pesanan lama tetap aman |
+| Pesanan | Satu pesanan (ikon 🗑 / tombol di panel detail) atau **banyak sekaligus** (centang → *Hapus n Pesanan*) | Baris pesanan & detail itemnya dihapus dari Sheets |
+| Menu | Menu (ikon 🗑 / tombol di panel edit) | Varian ikut terhapus, foto Drive dipindah ke Sampah, riwayat pesanan lama tetap aman |
 | Laporan | Transaksi per baris | Sama dengan hapus pesanan |
 | Pengaturan | Admin, gambar QRIS | Admin tidak bisa menghapus dirinya sendiri; minimal 1 admin |
 
 Semua penghapusan meminta konfirmasi dan bersifat **permanen** (baris dihapus dari Google Sheets). Untuk menyembunyikan menu sementara, pakai sakelar **Status**, bukan hapus.
 
-Edit langsung di Google Sheets ikut terbaca otomatis: stok dalam ±1 menit, menu & pengaturan dalam ±5 menit. Mau segera? Klik **Sinkron** di halaman Menu & Stok, atau jalankan `segarkanCache`.
+Edit langsung di Google Sheets ikut terbaca otomatis: menu & pengaturan dalam ±5 menit. Mau segera? Klik **Sinkron** di halaman Kelola Menu, atau jalankan `segarkanCache`.
 
 Uji notifikasi email: jalankan fungsi `tesEmailNotifikasi` di editor.
 
@@ -265,8 +286,8 @@ Jika mengubah CSS/JS, naikkan juga angka `?v=1.0.0` di `index.html` dan `VERSION
 ## Cara kerja kecepatan (kenapa terasa instan)
 
 - **Data tampil dari HP dulu.** Menu, keranjang, dan pesanan disimpan di perangkat; server dicek di latar. Pindah halaman, cari, dan filter tidak memanggil server sama sekali.
-- **Server membaca cache, bukan Sheets.** Katalog, stok, dan daftar pesanan admin disimpan di CacheService. Pesanan baru langsung memperbarui cache stok.
-- **Pesanan aman.** Harga & stok dihitung ulang di server di dalam kunci (LockService), jadi dua pembeli stok terakhir tidak membuat stok minus. Tiap pesanan punya ID permintaan unik sehingga koneksi putus-sambung tidak menghasilkan pesanan ganda.
+- **Server membaca cache, bukan Sheets.** Katalog dan daftar pesanan admin disimpan di CacheService.
+- **Pesanan aman.** Harga dihitung ulang di server di dalam kunci (LockService), jadi nomor pesanan tidak pernah kembar walau banyak pembeli bersamaan. Tiap pesanan punya ID permintaan unik sehingga koneksi putus-sambung tidak menghasilkan pesanan ganda.
 - **Email tidak membuat pelanggan menunggu.** Email masuk antrean dan dikirim sesaat setelah pelanggan melihat halaman konfirmasi.
 - **Pemanas server.** Trigger `keepWarm` (tiap 1 menit) menjaga cache tetap hangat dan mengirim sisa antrean email. Pemakaian kuota trigger ±10–20 menit/hari (batas akun Gmail biasa 90 menit/hari). Bila perlu dihemat, jalankan `matikanKeepWarm`.
 - **Panel admin hemat kuota.** Pengecekan pesanan baru hanya berjalan saat tab admin terlihat (tiap 15 detik, melambat jadi 60 detik bila tidak ada aktivitas) dan tidak membaca Sheets bila tidak ada perubahan.
@@ -297,7 +318,6 @@ Di HP, buka console (atau DevTools laptop) lalu ketik `Perf.table()` untuk melih
 | Foto menu tidak tampil | Folder Drive tidak boleh dibagikan publik (akun kantor/sekolah) | Bagikan folder foto: *Anyone with the link – Viewer*, atau pakai akun Gmail pribadi |
 | Email notifikasi tidak masuk | `Email_Notifikasi` FALSE / kuota habis | Cek sheet Pengaturan; jalankan `tesEmailNotifikasi` dan `cekPerforma` |
 | Tampilan masih versi lama | Cache browser / service worker | Ctrl+Shift+R; naikkan `?v=` dan `VERSION` di `sw.js` |
-| Stok di aplikasi beda dengan Sheets | Edit langsung di Sheets | Tunggu ±1 menit atau klik **Sinkron** |
 | Pelanggan: "Izin lokasi ditolak" | Browser memblokir lokasi | Ketuk ikon gembok di bilah alamat → Izin → Lokasi: Izinkan, lalu ambil ulang |
 | Pelanggan: "Lokasi kurang akurat" | GPS mati / di dalam gedung | Nyalakan GPS (mode akurasi tinggi), dekat jendela/area terbuka, tunggu beberapa detik lalu ambil ulang. Batas bisa dilonggarkan di Pengaturan |
 | Transfer/QRIS tidak muncul di checkout | Rekening/QRIS belum diisi atau sakelar mati | Isi di Pengaturan → Pembayaran → Simpan |

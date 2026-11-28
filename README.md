@@ -1,6 +1,6 @@
 # 🍌 BANANA BESTIE — Pesanan Online
 
-PWA pemesanan camilan pisang: pelanggan memesan tanpa login dari HP, admin mengelola pesanan, menu & stok, dan laporan harian.
+PWA pemesanan camilan pisang: pelanggan memesan tanpa login dari HP, admin mengelola pesanan, menu, dan laporan harian.
 
 - **Frontend**: HTML/CSS/JS statis (repo ini) → GitHub Pages, bisa dipasang sebagai aplikasi (PWA).
 - **Backend**: Google Apps Script REST API + Google Sheets + Google Drive + Gmail (berkas `Kode.gs` terpisah, tidak ada di repo ini).
